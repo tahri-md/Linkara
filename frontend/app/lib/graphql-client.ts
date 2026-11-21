@@ -162,24 +162,6 @@ export interface GraphQLResponse<TData> {
 }
 
 
-export async function fetchUserByEmail(
-  email: string,
-): Promise<{ userByEmail: GqlUser | null }> {
-  return requestGraphQL(
-    `
-    query UserByEmail($email: String!) {
-      userByEmail(email: $email) {
-        id email name avatarUrl
-      }
-    }
-  `,
-    { email },
-  );
-}
-
-
-
-
 export function createGraphQLClient() {
   const client = new GraphQLClient(GRAPHQL_URL, {
     credentials: "include",

@@ -18,7 +18,6 @@ type AuthPayload {
 
 type Query {
   me: User
-  userByEmail(email: String!): User
 }
 
 type Mutation {

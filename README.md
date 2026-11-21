@@ -221,13 +221,14 @@ Full reference lives in `backend/.env.example`. Summary:
 
 ### Backend (commonly configured)
 
+Authentication sessions expire after 24 hours.
+
 | Variable | Description |
 | --- | --- |
 | `DATABASE_HOST`, `DATABASE_PORT`, `DATABASE_NAME`, `DATABASE_USER`, `DATABASE_PASSWORD` | PostgreSQL connection details. |
 | `REDIS_HOST`, `REDIS_PORT`, `REDIS_PASSWORD`, `REDIS_DB` | Redis connection details, used by the job queue. |
 | `PORT` | Port the API server listens on (default `4000`). |
 | `API_BASE_URL`, `APP_BASE_URL` | Used to build links in emails/notifications. |
-| `JWT_EXPIRATION` | Token lifetime, e.g. `24h`. |
 | `EMAIL_FROM`, `EMAIL_SERVICE`, `EMAIL_USER`, `EMAIL_PASSWORD` | Outbound email notification settings. |
 | `DOCKER_HOST` | Docker socket/endpoint used to run job containers. Natively: leave as `unix:///var/run/docker.sock` (or unset) to use your local Docker daemon. Under Docker Compose: set to `http://docker-dind:2375` (already set in `docker-compose.yml`) — use `http://`, not `tcp://`, since dockerode's underlying client only recognizes `http`/`https`. |
 | `JOB_EXECUTION_CONCURRENCY`, `LOG_PROCESSING_CONCURRENCY`, `QUEUE_DEFAULT_ATTEMPTS`, `QUEUE_DEFAULT_BACKOFF_MS` | Queue and worker tuning. |
