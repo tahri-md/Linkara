@@ -12,10 +12,8 @@ import {
 } from "@/lib/graphql-client";
 
 export function NotificationSettingsPanel({
-    token,
     orgId,
 }: {
-    token: string | null;
     orgId: string;
 }) {
     const [emailOnSuccess, setEmailOnSuccess] = useState(false);
@@ -30,7 +28,7 @@ export function NotificationSettingsPanel({
         let cancelled = false;
         (async () => {
             try {
-                const res = await fetchNotificationPreferences(token, orgId);
+                const res = await fetchNotificationPreferences(orgId);
                 const prefs = res.notificationPreferences;
                 if (!cancelled && prefs) {
                     setEmailOnSuccess(prefs.emailOnSuccess);
@@ -54,12 +52,12 @@ export function NotificationSettingsPanel({
         return () => {
             cancelled = true;
         };
-    }, [token, orgId]);
+    }, [orgId]);
 
     async function handleSave() {
         setSaving(true);
         try {
-            await setNotificationPreferences(token, orgId, {
+            await setNotificationPreferences(orgId, {
                 emailOnSuccess,
                 emailOnFailure,
                 slackWebhookUrl: slackWebhookUrl || undefined,
@@ -80,14 +78,14 @@ export function NotificationSettingsPanel({
 
     async function handleTest(type: "email" | "slack" | "teams") {
         try {
-            await setNotificationPreferences(token, orgId, {
+            await setNotificationPreferences(orgId, {
                 emailOnSuccess,
                 emailOnFailure,
                 slackWebhookUrl: slackWebhookUrl || undefined,
                 teamsWebhookUrl: teamsWebhookUrl || undefined,
                 notifyOn,
             });
-            await sendTestNotification(token, orgId, type);
+            await sendTestNotification(orgId, type);
             toast({ title: `Test ${type} notification sent` });
         } catch (err) {
             toast({

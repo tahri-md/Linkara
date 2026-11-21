@@ -23,7 +23,7 @@ function prettyJson(value: unknown): string {
 export default function WorkflowDetailPage() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
-  const { token, loading } = useApp();
+  const { loading } = useApp();
   const [workflow, setWorkflow] = useState<GqlWorkflow | null>(null);
   const [isTriggerOpen, setIsTriggerOpen] = useState(false);
   const [isTriggering, setIsTriggering] = useState(false);
@@ -33,10 +33,10 @@ export default function WorkflowDetailPage() {
       return;
     }
 
-    void fetchWorkflow(token, params.id).then((response) => {
+    void fetchWorkflow(params.id).then((response) => {
       setWorkflow(response.workflow);
     });
-  }, [loading, params.id, token]);
+  }, [loading, params.id]);
 
   async function onTriggerWorkflow() {
     if (!workflow) {
@@ -53,7 +53,7 @@ export default function WorkflowDetailPage() {
         },
       };
 
-      const response = await triggerPipelineRun(token, workflow.org_id, input);
+      const response = await triggerPipelineRun(workflow.org_id, input);
       toast({ title: "Workflow triggered", description: `Run ${response.triggerPipelineRun.id.slice(0, 8)} has been created.` });
       setIsTriggerOpen(false);
       router.push(`/runs/${response.triggerPipelineRun.id}`);
@@ -196,7 +196,7 @@ export default function WorkflowDetailPage() {
           <CardDescription>Configure the integration that triggers this workflow from a push.</CardDescription>
         </CardHeader>
         <CardContent>
-          <WebhookPanel token={token} orgId={workflow.org_id} workflowId={workflow.id} />
+          <WebhookPanel orgId={workflow.org_id} workflowId={workflow.id} />
         </CardContent>
       </Card>
 

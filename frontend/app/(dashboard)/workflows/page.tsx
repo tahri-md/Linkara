@@ -124,7 +124,7 @@ const DEFAULT_JOBS: CreateWorkflowFormInput["jobs"] = [
 export default function WorkflowsPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { token, loading } = useApp();
+  const { loading } = useApp();
   const [organizations, setOrganizations] = useState<GqlOrganization[]>([]);
   const [selectedOrgId, setSelectedOrgId] = useState<string | null>(searchParams.get("orgId"));
   const [workflows, setWorkflows] = useState<GqlWorkflow[]>([]);
@@ -154,11 +154,11 @@ export default function WorkflowsPage() {
       return;
     }
 
-    void fetchOrganizations(token).then((response) => {
+    void fetchOrganizations().then((response) => {
       setOrganizations(response.organizations);
       setSelectedOrgId((current) => current ?? response.organizations[0]?.id ?? null);
     });
-  }, [loading, token]);
+  }, [loading]);
 
   useEffect(() => {
     if (!selectedOrgId || loading) {
@@ -166,7 +166,7 @@ export default function WorkflowsPage() {
     }
 
     router.replace(`/workflows?orgId=${selectedOrgId}`);
-    void fetchWorkflows(token, selectedOrgId, false, 50, 0)
+    void fetchWorkflows(selectedOrgId, false, 50, 0)
       .then((response) => {
         setWorkflows(response.workflows.data);
       })
@@ -178,7 +178,7 @@ export default function WorkflowsPage() {
           description: error instanceof Error ? error.message : "Unknown error",
         });
       });
-  }, [loading, router, selectedOrgId, token]);
+  }, [loading, router, selectedOrgId]);
 
   const selectedOrg = useMemo(
     () => organizations.find((organization) => organization.id === selectedOrgId) ?? null,
@@ -192,7 +192,7 @@ export default function WorkflowsPage() {
     }
 
     try {
-      const response = await createWorkflow(token, selectedOrgId, {
+      const response = await createWorkflow(selectedOrgId, {
         name: values.name,
         description: values.description || undefined,
         definition: {

@@ -1,24 +1,23 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import {
-  clearAuthToken,
   fetchMe,
-  getAuthToken,
   loginRequest,
-  setAuthToken,
+  logoutRequest,
   signupRequest,
   type GqlUser,
 } from "@/lib/graphql-client";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 
 interface AppState {
   user: GqlUser | null;
-  token: string | null;
   isAuthenticated: boolean;
   loading: boolean;
   login: (email: string, password: string) => Promise<void>;
+  setUser: (user: GqlUser | null) => void;
+  refreshUser: () => Promise<void>;
   signup: (input: { email: string; password: string; name?: string }) => Promise<void>;
-  logout: () => void;
+  logout: () => Promise<void>;
   refreshSession: () => Promise<void>;
 }
 
@@ -30,31 +29,14 @@ export function AppStateProvider({
   children: React.ReactNode;
 }>) {
   const [user, setUser] = useState<GqlUser | null>(null);
-  const [token, setToken] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
   const hydrateSession = useCallback(async () => {
-    const storedToken = getAuthToken();
-    if (!storedToken) {
-      setUser(null);
-      setToken(null);
-      setLoading(false);
-      return;
-    }
-
-    setToken(storedToken);
-
     try {
-      const response = await fetchMe(storedToken);
+      const response = await fetchMe();
       setUser(response.me);
-      if (!response.me) {
-        clearAuthToken();
-        setToken(null);
-      }
     } catch {
-      clearAuthToken();
       setUser(null);
-      setToken(null);
     } finally {
       setLoading(false);
     }
@@ -64,24 +46,23 @@ export function AppStateProvider({
     void Promise.resolve().then(hydrateSession);
   }, [hydrateSession]);
 
+
   async function login(email: string, password: string) {
     const response = await loginRequest({ email, password });
-    setAuthToken(response.login.token);
-    setToken(response.login.token);
     setUser(response.login.user);
   }
 
   async function signup(input: { email: string; password: string; name?: string }) {
     const response = await signupRequest(input);
-    setAuthToken(response.register.token);
-    setToken(response.register.token);
     setUser(response.register.user);
   }
 
-  function logout() {
-    clearAuthToken();
-    setToken(null);
-    setUser(null);
+  async function logout() {
+    try {
+      await logoutRequest();
+    } finally {
+      setUser(null);
+    }
   }
 
   const refreshSession = useCallback(async () => {
@@ -91,15 +72,16 @@ export function AppStateProvider({
   const value = useMemo<AppState>(
     () => ({
       user,
-      token,
-      isAuthenticated: Boolean(token && user),
+      setUser,
+      refreshUser: refreshSession,
+      isAuthenticated: Boolean(user),
       loading,
       login,
       logout,
       signup,
       refreshSession,
     }),
-    [loading, refreshSession, token, user],
+    [loading, refreshSession, user],
   );
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;

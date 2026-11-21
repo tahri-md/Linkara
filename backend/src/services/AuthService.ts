@@ -1,8 +1,10 @@
 import bcrypt from "bcryptjs";
 import jwt, { SignOptions } from "jsonwebtoken";
+import type { Response } from "express";
 import type { StringValue } from "ms";
+import { clearSessionCookie, setSessionCookie } from "../auth/session-cookie.js";
 import { query } from "../db/connection.js";
-import type { User, UserInput, UserPublic, AuthToken } from "../models/User.js";
+import type { User, UserInput, UserPublic } from "../models/User.js";
 
 function getJwtSecret(): string {
   const secret = process.env.JWT_SECRET;
@@ -19,7 +21,7 @@ const JWT_EXPIRATION: StringValue | number = (process.env.JWT_EXPIRATION ||
   "24h") as StringValue;
 
 export class AuthService {
-  static async register(input: UserInput): Promise<AuthToken> {
+  static async register(input: UserInput, res: Response): Promise<UserPublic> {
     const { email, password, name } = input;
 
     const existing = await query("SELECT id FROM users WHERE email = $1", [
@@ -39,12 +41,12 @@ export class AuthService {
     );
 
     const user = result.rows[0] as UserPublic;
-    const token = this.generateToken(user.id);
+    setSessionCookie(res, this.generateToken(user.id));
 
-    return { token, user };
+    return user;
   }
 
-  static async login(email: string, password: string): Promise<AuthToken> {
+  static async login(email: string, password: string, res: Response): Promise<UserPublic> {
     const result = await query(
       "SELECT id, email, password_hash, name, avatar_url, created_at FROM users WHERE email = $1",
       [email],
@@ -69,8 +71,12 @@ export class AuthService {
       created_at: user.created_at,
     };
 
-    const token = this.generateToken(user.id);
-    return { token, user: publicUser };
+    setSessionCookie(res, this.generateToken(user.id));
+    return publicUser;
+  }
+
+  static logout(res: Response): void {
+    clearSessionCookie(res);
   }
 
   static async verifyToken(token: string): Promise<string> {

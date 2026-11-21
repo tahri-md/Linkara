@@ -15,7 +15,7 @@ import { cn } from "@/lib/utils";
 import { ChevronDown, GitBranch, PlayCircle, Server, Workflow } from "lucide-react";
 
 export default function DashboardPage() {
-  const { token, loading } = useApp();
+  const { loading } = useApp();
   const [organizations, setOrganizations] = useState<GqlOrganization[]>([]);
   const [selectedOrgId, setSelectedOrgId] = useState<string | null>(null);
   const [workflows, setWorkflows] = useState<GqlWorkflow[]>([]);
@@ -32,7 +32,7 @@ export default function DashboardPage() {
     async function loadOrganizations() {
       setIsBusy(true);
       try {
-        const response = await fetchOrganizations(token);
+        const response = await fetchOrganizations();
         if (cancelled) {
           return;
         }
@@ -50,7 +50,7 @@ export default function DashboardPage() {
     return () => {
       cancelled = true;
     };
-  }, [loading, token]);
+  }, [loading]);
 
   useEffect(() => {
     if (!selectedOrgId || loading) {
@@ -68,8 +68,8 @@ export default function DashboardPage() {
         }
 
         const [workflowResponse, runResponse] = await Promise.all([
-          fetchWorkflows(token, orgId, false, 5, 0),
-          fetchPipelineRuns(token, orgId, undefined, 6, 0),
+          fetchWorkflows(orgId, false, 5, 0),
+          fetchPipelineRuns(orgId, undefined, 6, 0),
         ]);
         if (cancelled) {
           return;
@@ -88,7 +88,7 @@ export default function DashboardPage() {
     return () => {
       cancelled = true;
     };
-  }, [loading, selectedOrgId, token]);
+  }, [loading, selectedOrgId]);
 
   const selectedOrg = useMemo(
     () => organizations.find((org) => org.id === selectedOrgId) ?? null,

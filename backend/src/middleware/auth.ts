@@ -1,4 +1,5 @@
 import type { Request, Response, NextFunction } from "express";
+import { readSessionCookie } from "../auth/session-cookie.js";
 import { AuthService } from "../services/AuthService.js";
 
 export interface AuthRequest extends Request {
@@ -12,14 +13,12 @@ export function authMiddleware() {
     next: NextFunction,
   ): Promise<void> => {
     try {
-      const authHeader = req.headers.authorization;
-
-      if (!authHeader || !authHeader.startsWith("Bearer ")) {
+      const token = readSessionCookie(req);
+      if (!token) {
         next();
         return;
       }
 
-      const token = authHeader.slice(7);
       const userId = await AuthService.verifyToken(token);
       req.userId = userId;
       next();

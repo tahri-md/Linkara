@@ -38,7 +38,7 @@ function makeSlug(value: string): string {
 }
 
 export default function OrganizationsPage() {
-  const { token, loading } = useApp();
+  const { loading } = useApp();
   const [organizations, setOrganizations] = useState<GqlOrganization[]>([]);
   const [isCreateOpen, setIsCreateOpen] = useState(false);
 
@@ -60,7 +60,7 @@ export default function OrganizationsPage() {
     let cancelled = false;
 
     async function loadOrganizations() {
-      const response = await fetchOrganizations(token);
+      const response = await fetchOrganizations();
       if (!cancelled) {
         setOrganizations(response.organizations);
       }
@@ -71,11 +71,11 @@ export default function OrganizationsPage() {
     return () => {
       cancelled = true;
     };
-  }, [loading, token]);
+  }, [loading]);
 
   async function onSubmit(values: CreateOrganizationValues) {
     try {
-      const response = await createOrganization(token, {
+      const response = await createOrganization({
         name: values.name,
         slug: values.slug,
         description: values.description || undefined,

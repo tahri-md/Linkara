@@ -1,8 +1,9 @@
-import { AuthService } from '../../services/AuthService.js';
 import type { UserPublic } from '../../models/User.js';
+import { AuthService } from '../../services/AuthService.js';
 
 export interface Context {
   userId?: string;
+  res: import("express").Response;
 }
 
 export interface RegisterArgs {
@@ -37,18 +38,30 @@ export const authResolvers: any = {
 
   Mutation: {
     async register(
-      _: any,
-      args: RegisterArgs
-    ): Promise<{ token: string; user: UserPublic }> {
-      return await AuthService.register({
+      _: unknown,
+      args: RegisterArgs,
+      context: Context,
+    ): Promise<{ user: UserPublic }> {
+      const user = await AuthService.register({
         email: args.email,
         password: args.password,
         name: args.name,
-      });
+      }, context.res);
+      return { user };
     },
 
-    async login(_: any, args: LoginArgs): Promise<{ token: string; user: UserPublic }> {
-      return await AuthService.login(args.email, args.password);
+    async login(
+      _: unknown,
+      args: LoginArgs,
+      context: Context,
+    ): Promise<{ user: UserPublic }> {
+      const user = await AuthService.login(args.email, args.password, context.res);
+      return { user };
+    },
+
+    logout(_: unknown, __: unknown, context: Context): boolean {
+      AuthService.logout(context.res);
+      return true;
     },
   },
 

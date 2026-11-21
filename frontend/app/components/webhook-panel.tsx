@@ -12,11 +12,9 @@ import {
 const PROVIDERS = ["github", "gitlab", "bitbucket"] as const;
 
 export function WebhookPanel({
-  token,
   orgId,
   workflowId,
 }: {
-  token: string | null;
   orgId: string;
   workflowId: string;
 }) {
@@ -26,9 +24,9 @@ export function WebhookPanel({
   const [loading, setLoading] = useState(false);
 
   const load = useCallback(async () => {
-    const res = await fetchWebhooks(token, orgId);
+    const res = await fetchWebhooks(orgId);
     setWebhooks(res.webhooks.data.filter((w) => w.workflow_id === workflowId));
-  }, [orgId, token, workflowId]);
+  }, [orgId, workflowId]);
 
   useEffect(() => {
     void Promise.resolve().then(load);
@@ -37,7 +35,7 @@ export function WebhookPanel({
   async function handleCreate(provider: (typeof PROVIDERS)[number]) {
     setLoading(true);
     try {
-      const res = await createWebhook(token, {
+      const res = await createWebhook({
         org_id: orgId,
         workflow_id: workflowId,
         provider,
@@ -52,7 +50,7 @@ export function WebhookPanel({
   }
 
   async function handleDelete(id: string) {
-    await deleteWebhook(token, id);
+    await deleteWebhook(id);
     await load();
   }
 

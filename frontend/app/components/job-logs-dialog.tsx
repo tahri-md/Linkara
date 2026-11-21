@@ -20,13 +20,11 @@ const LEVEL_COLOR: Record<string, string> = {
 export function JobLogsDialog({
     jobId,
     jobName,
-    token,
     isRunning,
     trigger,
 }: {
     jobId: string;
     jobName: string;
-    token: string | null;
     isRunning: boolean;
     trigger: React.ReactNode;
 }) {
@@ -44,7 +42,7 @@ export function JobLogsDialog({
             setLoading(true);
             setError(null);
             try {
-                const res = await fetchJobLogs(token, jobId);
+                const res = await fetchJobLogs(jobId);
                 if (!cancelled) setLogs(res.jobLogs);
             }
             catch (err) {
@@ -66,7 +64,7 @@ export function JobLogsDialog({
             cancelled = true;
             if (intervalId) clearInterval(intervalId);
         };
-    }, [open, jobId, token, isRunning]);
+    }, [open, jobId, isRunning]);
 
     return (
         <Dialog open={open} onOpenChange={setOpen}>

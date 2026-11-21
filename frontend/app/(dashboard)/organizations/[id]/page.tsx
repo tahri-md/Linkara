@@ -42,7 +42,7 @@ const roleOptions: AddMemberValues["role"][] = ["OWNER", "ADMIN", "EDITOR", "VIE
 
 export default function OrganizationDetailPage() {
   const params = useParams<{ id: string }>();
-  const { token, loading } = useApp();
+  const { loading } = useApp();
   const [organization, setOrganization] = useState<GqlOrganization | null>(null);
   const [memberActionOpen, setMemberActionOpen] = useState(false);
 
@@ -62,7 +62,7 @@ export default function OrganizationDetailPage() {
     let cancelled = false;
 
     async function loadOrganization() {
-      const response = await fetchOrganization(token, params.id);
+      const response = await fetchOrganization(params.id);
       if (!cancelled) {
         setOrganization(response.organization);
       }
@@ -73,21 +73,21 @@ export default function OrganizationDetailPage() {
     return () => {
       cancelled = true;
     };
-  }, [loading, params.id, token]);
+  }, [loading, params.id]);
 
   if (!params.id) {
     notFound();
   }
 
   async function refreshOrganization() {
-    const response = await fetchOrganization(token, params.id);
+    const response = await fetchOrganization(params.id);
     setOrganization(response.organization);
   }
 
 
   async function onInviteMember(values: AddMemberValues) {
     try {
-      await inviteMember(token, {
+      await inviteMember({
         organizationId: params.id,
         email: values.email,
         role: values.role,
@@ -108,7 +108,7 @@ export default function OrganizationDetailPage() {
   const [pendingInvites, setPendingInvites] = useState<GqlOrgInvite[]>([]);
 
   async function loadPendingInvites() {
-    const res = await fetchPendingInvites(token, params.id);
+    const res = await fetchPendingInvites(params.id);
     setPendingInvites(res.pendingInvites);
   }
 
@@ -117,19 +117,19 @@ export default function OrganizationDetailPage() {
       return;
     }
 
-    void fetchPendingInvites(token, params.id).then((res) => {
+    void fetchPendingInvites(params.id).then((res) => {
       setPendingInvites(res.pendingInvites);
     });
-  }, [loading, params.id, token]);
+  }, [loading, params.id]);
 
   async function handleRevoke(inviteId: string) {
-    await revokeInvite(token, params.id, inviteId);
+    await revokeInvite(params.id, inviteId);
     await loadPendingInvites();
   }
 
   async function onUpdateRole(userId: string, role: AddMemberValues["role"]) {
     try {
-      await updateOrganizationMemberRole(token, {
+      await updateOrganizationMemberRole({
         organizationId: params.id,
         userId,
         role,
@@ -144,7 +144,7 @@ export default function OrganizationDetailPage() {
 
   async function onRemoveMember(userId: string) {
     try {
-      await removeOrganizationMember(token, params.id, userId);
+      await removeOrganizationMember(params.id, userId);
       await refreshOrganization();
       toast({ title: "Member removed", description: "The member has been removed from the organization." });
     } catch (error) {
@@ -305,7 +305,7 @@ export default function OrganizationDetailPage() {
           <CardDescription>Choose how you&apos;re notified about pipeline runs in this organization.</CardDescription>
         </CardHeader>
         <CardContent>
-          <NotificationSettingsPanel token={token} orgId={params.id} />
+          <NotificationSettingsPanel orgId={params.id} />
         </CardContent>
       </Card>
       <Card className="border-ink-700 bg-ink-900/90">
@@ -314,7 +314,7 @@ export default function OrganizationDetailPage() {
           <CardDescription>CI secrets available to this organization&apos;s jobs.</CardDescription>
         </CardHeader>
         <CardContent>
-          <SecretsPanel token={token} orgId={params.id} />
+          <SecretsPanel orgId={params.id} />
         </CardContent>
       </Card>
       <Card className="border-ink-700 bg-ink-900/90">

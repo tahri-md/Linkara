@@ -23,8 +23,3 @@ export interface UserPublic {
   avatar_url: string | null;
   created_at: Date;
 }
-
-export interface AuthToken {
-  token: string;
-  user: UserPublic;
-}

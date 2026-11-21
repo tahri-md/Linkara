@@ -7,7 +7,7 @@ import { toast } from "@/components/ui/use-toast";
 import { fetchSecrets, createSecret, updateSecret, deleteSecret, type GqlSecret } from "@/lib/graphql-client";
 import { formatDate } from "@/lib/format";
 
-export function SecretsPanel({ token, orgId }: { token: string | null; orgId: string }) {
+export function SecretsPanel({ orgId }: { orgId: string }) {
   const [secrets, setSecrets] = useState<GqlSecret[]>([]);
   const [newName, setNewName] = useState("");
   const [newValue, setNewValue] = useState("");
@@ -17,7 +17,7 @@ export function SecretsPanel({ token, orgId }: { token: string | null; orgId: st
 
   const load = useCallback(async () => {
     try {
-      const res = await fetchSecrets(token, orgId);
+      const res = await fetchSecrets(orgId);
       setSecrets(res.secrets);
     } catch (err) {
       toast({
@@ -28,7 +28,7 @@ export function SecretsPanel({ token, orgId }: { token: string | null; orgId: st
     } finally {
       setLoading(false);
     }
-  }, [orgId, token]);
+  }, [orgId]);
 
   useEffect(() => {
     void Promise.resolve().then(load);
@@ -37,7 +37,7 @@ export function SecretsPanel({ token, orgId }: { token: string | null; orgId: st
   async function handleCreate() {
     if (!newName.trim() || !newValue.trim()) return;
     try {
-      await createSecret(token, orgId, { name: newName.trim(), value: newValue });
+      await createSecret(orgId, { name: newName.trim(), value: newValue });
       setNewName("");
       setNewValue("");
       await load();
@@ -54,7 +54,7 @@ export function SecretsPanel({ token, orgId }: { token: string | null; orgId: st
   async function handleRotate(secretId: string) {
     if (!rotateValue.trim()) return;
     try {
-      await updateSecret(token, orgId, secretId, rotateValue);
+      await updateSecret(orgId, secretId, rotateValue);
       setRotatingId(null);
       setRotateValue("");
       await load();
@@ -70,7 +70,7 @@ export function SecretsPanel({ token, orgId }: { token: string | null; orgId: st
 
   async function handleDelete(secretId: string) {
     try {
-      await deleteSecret(token, orgId, secretId);
+      await deleteSecret(orgId, secretId);
       await load();
       toast({ title: "Secret deleted" });
     } catch (err) {
