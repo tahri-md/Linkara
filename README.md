@@ -221,7 +221,7 @@ Full reference lives in `backend/.env.example`. Summary:
 
 ### Backend (commonly configured)
 
-Authentication sessions expire after 24 hours.
+Access cookies expire after 15 minutes. Refresh cookies rotate on use and expire after 30 days; sessions have a 90-day maximum lifetime.
 
 | Variable | Description |
 | --- | --- |

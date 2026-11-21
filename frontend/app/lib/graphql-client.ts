@@ -174,12 +174,50 @@ export async function requestGraphQL<TData, TVariables extends GraphQLVariables 
   query: string,
   variables?: TVariables,
 ): Promise<TData> {
+  try {
+    return await performGraphQL<TData, TVariables>(query, variables);
+  } catch (error) {
+    if (!isAuthenticationError(error)) throw error;
+    try {
+      await refreshCookieSession();
+    } catch {
+      throw error;
+    }
+    return performGraphQL<TData, TVariables>(query, variables);
+  }
+}
+
+async function performGraphQL<TData, TVariables extends GraphQLVariables>(
+  query: string,
+  variables?: TVariables,
+): Promise<TData> {
   const client = createGraphQLClient();
   if (variables === undefined) {
     return (client.request as (document: string) => Promise<TData>)(query);
   }
 
   return (client.request as (document: string, variables: TVariables) => Promise<TData>)(query, variables);
+}
+
+function isAuthenticationError(error: unknown): error is ClientError {
+  return error instanceof ClientError && Boolean(
+    error.response.errors?.some((item) => /authentication required|invalid or expired access token/i.test(item.message)),
+  );
+}
+
+let refreshPromise: Promise<void> | null = null;
+
+function refreshCookieSession(): Promise<void> {
+  if (!refreshPromise) {
+    refreshPromise = performGraphQL<{ refreshSession: boolean }, GraphQLVariables>(
+      `mutation RefreshSession { refreshSession }`,
+    ).then(({ refreshSession }) => {
+      if (!refreshSession) throw new Error("Session refresh failed");
+    }).finally(() => {
+      refreshPromise = null;
+    });
+  }
+  return refreshPromise;
 }
 
 export async function fetchMe(): Promise<{ me: GqlUser | null }> {
@@ -237,6 +275,25 @@ export async function signupRequest(input: {
 
 export async function logoutRequest(): Promise<{ logout: boolean }> {
   return requestGraphQL<{ logout: boolean }>(`mutation Logout { logout }`);
+}
+
+export async function refreshSessionRequest(): Promise<void> {
+  const result = await requestGraphQL<{ refreshSession: boolean }>(
+    `mutation RefreshSession { refreshSession }`,
+  );
+  if (!result.refreshSession) throw new Error("Session refresh failed");
+}
+
+export async function changePasswordRequest(
+  currentPassword: string,
+  newPassword: string,
+): Promise<{ changePassword: boolean }> {
+  return requestGraphQL<{ changePassword: boolean }>(
+    `mutation ChangePassword($currentPassword: String!, $newPassword: String!) {
+      changePassword(currentPassword: $currentPassword, newPassword: $newPassword)
+    }`,
+    { currentPassword, newPassword },
+  );
 }
 
 export async function fetchOrganizations(): Promise<{ organizations: GqlOrganization[] }> {

@@ -1,12 +1,18 @@
 import { rbacService } from '../../services/RbacService.js';
 import type { Context } from '../schema.js';
 import type { Permission } from '../../models/Role.js';
+import { query } from '../../db/connection.js';
+
+function requireUserId(context: Context): string {
+  if (!context.userId) throw new Error('Authentication required');
+  return context.userId;
+}
 
 export const rbacResolvers = {
   Query: {
     roles: async (_: any, { orgId }: { orgId: string }, context: Context) => {
       // Check if user has permission to read organization
-      const hasPermission = await rbacService.checkPermission(context.userId!, orgId, 'org:read' as Permission);
+      const hasPermission = await rbacService.checkPermission(requireUserId(context), orgId, 'org:read' as Permission);
       if (!hasPermission) {
         throw new Error('Unauthorized: No permission to read organization roles');
       }
@@ -15,19 +21,19 @@ export const rbacResolvers = {
     },
 
     userRoles: async (_: any, { orgId }: { orgId: string }, context: Context) => {
-      return rbacService.getUserRoles(context.userId!, orgId);
+      return rbacService.getUserRoles(requireUserId(context), orgId);
     },
 
     userPermissions: async (_: any, { orgId }: { orgId: string }, context: Context) => {
-      return rbacService.getUserPermissions(context.userId!, orgId);
+      return rbacService.getUserPermissions(requireUserId(context), orgId);
     },
 
     hasPermission: async (_: any, { orgId, permission }: { orgId: string; permission: Permission }, context: Context) => {
-      return rbacService.checkPermission(context.userId!, orgId, permission);
+      return rbacService.checkPermission(requireUserId(context), orgId, permission);
     },
 
     rbacContext: async (_: any, { orgId }: { orgId: string }, context: Context) => {
-      return rbacService.getRBACContext(context.userId!, orgId);
+      return rbacService.getRBACContext(requireUserId(context), orgId);
     },
   },
 
@@ -38,7 +44,7 @@ export const rbacResolvers = {
       context: Context
     ) => {
       // Check if user has permission to update organization
-      const hasPermission = await rbacService.checkPermission(context.userId!, orgId, 'org:update' as Permission);
+      const hasPermission = await rbacService.checkPermission(requireUserId(context), orgId, 'org:update' as Permission);
       if (!hasPermission) {
         throw new Error('Unauthorized: No permission to create roles');
       }
@@ -81,7 +87,7 @@ export const rbacResolvers = {
       }
 
       const hasPermission = await rbacService.checkPermission(
-        context.userId!,
+        requireUserId(context),
         role.org_id,
         'org:update' as Permission
       );
@@ -98,7 +104,7 @@ export const rbacResolvers = {
       context: Context
     ) => {
       // Check if user has permission to assign roles
-      const hasPermission = await rbacService.checkPermission(context.userId!, orgId, 'member:assign_role' as Permission);
+      const hasPermission = await rbacService.checkPermission(requireUserId(context), orgId, 'member:assign_role' as Permission);
       if (!hasPermission) {
         throw new Error('Unauthorized: No permission to assign roles');
       }
@@ -112,7 +118,7 @@ export const rbacResolvers = {
 
     removeRole: async (_: any, { orgId, userId, roleId }: { orgId: string; userId: string; roleId: string }, context: Context) => {
       // Check if user has permission to assign roles
-      const hasPermission = await rbacService.checkPermission(context.userId!, orgId, 'member:assign_role' as Permission);
+      const hasPermission = await rbacService.checkPermission(requireUserId(context), orgId, 'member:assign_role' as Permission);
       if (!hasPermission) {
         throw new Error('Unauthorized: No permission to remove roles');
       }
@@ -129,8 +135,25 @@ export const rbacResolvers = {
       };
     },
 
-    deleteRole: async (_: any, { roleId }: { roleId: string }) => {
-      // Note: In a production system you'd want to fetch the role first to verify the user has permission to delete it in their organization
+    deleteRole: async (_: any, { roleId }: { roleId: string }, context: Context) => {
+      const userId = requireUserId(context);
+      const roleResult = await query(
+        'SELECT org_id, is_predefined FROM roles WHERE id = $1',
+        [roleId],
+      );
+      if (roleResult.rows.length === 0) {
+        throw new Error('Role not found');
+      }
+      if (roleResult.rows[0].is_predefined) {
+        throw new Error('Cannot delete predefined roles');
+      }
+      const canUpdate = await rbacService.checkPermission(
+        userId,
+        roleResult.rows[0].org_id,
+        'org:update' as Permission,
+      );
+      if (!canUpdate) throw new Error('Unauthorized: No permission to delete roles');
+
       try {
         await rbacService.deleteRole(roleId);
         return {

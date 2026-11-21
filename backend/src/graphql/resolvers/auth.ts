@@ -3,6 +3,8 @@ import { AuthService } from '../../services/AuthService.js';
 
 export interface Context {
   userId?: string;
+  sessionId?: string;
+  req: import("express").Request;
   res: import("express").Response;
 }
 
@@ -36,7 +38,7 @@ export const authResolvers: any = {
         email: args.email,
         password: args.password,
         name: args.name,
-      }, context.res);
+      }, context.req, context.res);
       return { user };
     },
 
@@ -45,13 +47,30 @@ export const authResolvers: any = {
       args: LoginArgs,
       context: Context,
     ): Promise<{ user: UserPublic }> {
-      const user = await AuthService.login(args.email, args.password, context.res);
+      const user = await AuthService.login(args.email, args.password, context.req, context.res);
       return { user };
     },
 
-    logout(_: unknown, __: unknown, context: Context): boolean {
-      AuthService.logout(context.res);
-      return true;
+    async logout(_: unknown, __: unknown, context: Context): Promise<boolean> {
+      return AuthService.logout(context.req, context.res, context.sessionId);
+    },
+
+    async refreshSession(_: unknown, __: unknown, context: Context): Promise<boolean> {
+      return AuthService.refreshSession(context.req, context.res);
+    },
+
+    async changePassword(
+      _: unknown,
+      args: { currentPassword: string; newPassword: string },
+      context: Context,
+    ): Promise<boolean> {
+      if (!context.userId) throw new Error("Authentication required");
+      return AuthService.changePassword(
+        context.userId,
+        args.currentPassword,
+        args.newPassword,
+        context.res,
+      );
     },
   },
 

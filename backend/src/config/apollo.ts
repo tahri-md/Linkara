@@ -19,6 +19,7 @@ export function createApolloMiddleware(server: ApolloServer<any>) {
   return expressMiddleware(server, {
     context: async ({ req, res }) => ({
       userId: (req as any).userId,
+      sessionId: (req as any).sessionId,
       req,
       res,
     }),

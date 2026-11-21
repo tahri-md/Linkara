@@ -4,6 +4,7 @@ import {
   fetchMe,
   loginRequest,
   logoutRequest,
+  refreshSessionRequest,
   signupRequest,
   type GqlUser,
 } from "@/lib/graphql-client";
@@ -66,6 +67,7 @@ export function AppStateProvider({
   }
 
   const refreshSession = useCallback(async () => {
+    await refreshSessionRequest();
     await hydrateSession();
   }, [hydrateSession]);
 
