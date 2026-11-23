@@ -54,6 +54,9 @@ const createWorkflowSchema = z
     cdHealthCheckUrl: z.string().optional(),
     cdSecretEnv: z.string().optional(),
     cdKubeconfigSecret: z.string().optional(),
+    cdK8sNamespace: z.string().optional(),
+    cdK8sDeployment: z.string().optional(),
+    cdK8sContainer: z.string().optional(),
   })
   .superRefine((values, ctx) => {
     const ids = values.jobs.map((j) => j.id);
@@ -160,6 +163,9 @@ export default function WorkflowsPage() {
       cdHealthCheckUrl: "",
       cdSecretEnv: "",
       cdKubeconfigSecret: "",
+      cdK8sNamespace: "default",
+      cdK8sDeployment: "",
+      cdK8sContainer: "",
     },
   });
 
@@ -216,12 +222,19 @@ export default function WorkflowsPage() {
       if (values.cdSecretEnv?.trim()) {
         try { secretEnv = JSON.parse(values.cdSecretEnv); } catch { throw new Error('CD secret env must be valid JSON (e.g. {"AWS_KEY":"MY_SECRET"})'); }
       }
-      const cdFiles = values.cdKubeconfigSecret?.trim() ? [{ path: "/root/.kube/config", secret: values.cdKubeconfigSecret.trim(), mode: "600" }] : undefined;
+      const cdFiles = values.cdKubeconfigSecret?.trim() && values.cdTargetType !== "kubernetes" ? [{ path: "/root/.kube/config", secret: values.cdKubeconfigSecret.trim(), mode: "600" }] : undefined;
+      const k8s = values.cdTargetType === "kubernetes" ? {
+        kubeconfig_secret: values.cdKubeconfigSecret?.trim() || undefined,
+        namespace: values.cdK8sNamespace?.trim() || "default",
+        deployment: values.cdK8sDeployment?.trim() || undefined,
+        container: values.cdK8sContainer?.trim() || undefined,
+      } : undefined;
       const cdTargetConfig = {
         ...(values.cdDeployCommand ? { deploy_command: values.cdDeployCommand } : {}),
         ...(values.cdHealthCheckUrl ? { health_check_url: values.cdHealthCheckUrl } : {}),
         ...(secretEnv && Object.keys(secretEnv).length ? { secret_env: secretEnv } : {}),
         ...(cdFiles ? { files: cdFiles } : {}),
+        ...(k8s ? { k8s } : {}),
       };
       const response = await createWorkflow(selectedOrgId, {
         name: values.name,
@@ -591,6 +604,19 @@ export default function WorkflowsPage() {
                         <FormField control={form.control} name="cdKubeconfigSecret" render={({ field }) => (
                           <FormItem><FormLabel>Kubeconfig secret name</FormLabel><FormControl><Input placeholder="K8S_KUBECONFIG" {...field} /></FormControl><FormMessage /></FormItem>
                         )} />
+                        {form.watch("cdTargetType") === "kubernetes" ? (
+                          <>
+                            <FormField control={form.control} name="cdK8sNamespace" render={({ field }) => (
+                              <FormItem><FormLabel>K8s namespace</FormLabel><FormControl><Input placeholder="default" {...field} /></FormControl><FormMessage /></FormItem>
+                            )} />
+                            <FormField control={form.control} name="cdK8sDeployment" render={({ field }) => (
+                              <FormItem><FormLabel>K8s deployment name</FormLabel><FormControl><Input placeholder="my-app" {...field} /></FormControl><FormMessage /></FormItem>
+                            )} />
+                            <FormField control={form.control} name="cdK8sContainer" render={({ field }) => (
+                              <FormItem><FormLabel>K8s container (optional)</FormLabel><FormControl><Input placeholder="app" {...field} /></FormControl><FormMessage /></FormItem>
+                            )} />
+                          </>
+                        ) : null}
                         <FormField control={form.control} name="cdSecretEnv" render={({ field }) => (
                           <FormItem className="md:col-span-2"><FormLabel>Secret env JSON (env var → secret name)</FormLabel><FormControl><Textarea rows={2} placeholder='{"AWS_ACCESS_KEY_ID":"AWS_KEY"}' {...field} /></FormControl><FormMessage /></FormItem>
                         )} />

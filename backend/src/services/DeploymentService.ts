@@ -127,6 +127,36 @@ export class DeploymentService {
     const res = await query(`SELECT * FROM deployments WHERE id=$1 AND org_id=$2`, [deploymentId, orgId]);
     const d = res.rows[0];
     if (!d) throw new Error('Deployment not found');
+
+    const details = parseJson(d.details, {});
+    if (d.target_type === 'kubernetes' && details.previous_image) {
+      const cfgRes = await query(`SELECT e.target_config, r.image FROM deployments dep LEFT JOIN environments e ON e.id=dep.environment_id LEFT JOIN releases r ON r.id=dep.release_id WHERE dep.id=$1`, [deploymentId]);
+      const cfg = parseJson(cfgRes.rows[0]?.target_config, {});
+      const k8s = cfg.k8s || {};
+      if (k8s.kubeconfig_secret && k8s.deployment) {
+        const { secretsService } = await import('./SecretsService.js');
+        const { kubernetesDeployer } = await import('./KubernetesDeployer.js');
+        const secrets = await secretsService.getSecretsMap(orgId, [String(k8s.kubeconfig_secret)]);
+        await query(`UPDATE deployments SET status='deploying', updated_at=NOW() WHERE id=$1`, [deploymentId]);
+        try {
+          const out = await kubernetesDeployer.rollback({
+            kubeconfig: secrets[String(k8s.kubeconfig_secret)],
+            namespace: k8s.namespace || 'default',
+            deployment: String(k8s.deployment),
+            container: k8s.container ? String(k8s.container) : undefined,
+            image: String(details.previous_image),
+            previousImage: String(details.previous_image),
+            timeoutMs: cfg.timeout_ms || 300000,
+          });
+          await query(`UPDATE deployments SET status='rolled_back', health_status='healthy', details = details || $2::jsonb, updated_at=NOW() WHERE id=$1`, [deploymentId, JSON.stringify({ rollback: out })]);
+          return mapDeployment((await query(`SELECT * FROM deployments WHERE id=$1`, [deploymentId])).rows[0]);
+        } catch (e: any) {
+          await query(`UPDATE deployments SET status='failure', health_status='unhealthy', details = details || $2::jsonb, updated_at=NOW() WHERE id=$1`, [deploymentId, JSON.stringify({ rollback_error: e?.message || String(e) })]);
+          throw e;
+        }
+      }
+    }
+
     if (!d.previous_deployment_id) throw new Error('No previous deployment to rollback to');
     const prev = await query(`SELECT * FROM deployments WHERE id=$1`, [d.previous_deployment_id]);
     if (!prev.rows[0]) throw new Error('Previous deployment not found');
@@ -152,10 +182,32 @@ export class DeploymentService {
     if (!d) throw new Error('Deployment not found');
     await query(`UPDATE deployments SET status='deploying', deployed_at=NOW(), updated_at=NOW() WHERE id=$1`, [deploymentId]);
     try {
-      // Minimal "real" deployment: run deploy command in Docker when provided, else simulate success.
       const cfg = parseJson(d.target_config, {});
       let detail: any = { simulated: true, message: 'No deploy_command configured; marked as deployed.' };
-      if (cfg.deploy_command) {
+
+      const isNativeK8s = d.target_type === 'kubernetes' && cfg.k8s && !cfg.deploy_command;
+      if (isNativeK8s) {
+        const { secretsService } = await import('./SecretsService.js');
+        const { kubernetesDeployer } = await import('./KubernetesDeployer.js');
+        const k8s = cfg.k8s as any;
+        const secretName = k8s.kubeconfig_secret || cfg.kubeconfig_secret;
+        if (!secretName) throw new Error('Kubernetes deploy requires k8s.kubeconfig_secret');
+        if (!k8s.deployment) throw new Error('Kubernetes deploy requires k8s.deployment');
+        const secrets = await secretsService.getSecretsMap(d.org_id, [String(secretName)]);
+        const kubeconfig = secrets[String(secretName)];
+        const image = d.image || cfg.image;
+        if (!image) throw new Error('Kubernetes deploy requires release image or cd.image');
+        const out = await kubernetesDeployer.deploy({
+          kubeconfig,
+          namespace: k8s.namespace || 'default',
+          deployment: String(k8s.deployment),
+          container: k8s.container ? String(k8s.container) : undefined,
+          image,
+          timeoutMs: cfg.timeout_ms || 300000,
+        });
+        detail = { simulated: false, provider: 'kubernetes', ...out };
+        await query(`UPDATE deployments SET details = details || $2::jsonb WHERE id=$1`, [deploymentId, JSON.stringify({ previous_image: out.previousImage })]);
+      } else if (cfg.deploy_command) {
         const { dockerService } = await import('./DockerService.js');
         const { secretsService } = await import('./SecretsService.js');
         const secretEnv = (cfg.secret_env && typeof cfg.secret_env === 'object') ? cfg.secret_env as Record<string, string> : {};
