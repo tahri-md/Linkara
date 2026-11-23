@@ -21,6 +21,11 @@ export class WorkflowValidator {
     if (!definition.repository || !definition.repository.url?.trim()) {
       errors.push("Workflow definition must specify repository.url");
     }
+    if (definition.cd) {
+      if (typeof definition.cd.enabled !== 'boolean') errors.push('Workflow cd.enabled must be boolean');
+      if (definition.cd.environment && typeof definition.cd.environment !== 'string') errors.push('Workflow cd.environment must be string');
+      if (definition.cd.target_type && !['aws','heroku','kubernetes','ssh','custom'].includes(definition.cd.target_type)) errors.push('Workflow cd.target_type is invalid');
+    }
     const jobs = definition.jobs;
 
     for (const [key, job] of Object.entries(jobs)) {

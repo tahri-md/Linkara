@@ -1,0 +1,102 @@
+enum DeploymentStatus {
+  PENDING
+  WAITING_APPROVAL
+  DEPLOYING
+  SUCCESS
+  FAILURE
+  ROLLED_BACK
+}
+
+enum ApprovalStatus {
+  NOT_REQUIRED
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+type Environment {
+  id: ID!
+  org_id: ID!
+  name: String!
+  target_type: String!
+  target_config: String
+  requires_approval: Boolean!
+  created_at: String!
+  updated_at: String!
+}
+
+type Release {
+  id: ID!
+  org_id: ID!
+  workflow_id: ID!
+  pipeline_run_id: ID!
+  version: String!
+  commit_sha: String
+  image: String
+  artifact_url: String
+  metadata: String
+  created_by: ID
+  created_at: String!
+}
+
+type Deployment {
+  id: ID!
+  org_id: ID!
+  pipeline_run_id: ID
+  environment_id: ID
+  release_id: ID
+  target_type: String!
+  target_name: String
+  environment: String
+  status: DeploymentStatus!
+  strategy: String!
+  approval_status: ApprovalStatus!
+  approved_by: ID
+  approved_at: String
+  health_status: String!
+  deployed_by: ID
+  deployed_at: String
+  previous_deployment_id: ID
+  rollback_of: ID
+  details: String
+  created_at: String!
+  updated_at: String
+}
+
+input CreateEnvironmentInput {
+  name: String!
+  target_type: String!
+  target_config: String
+  requires_approval: Boolean
+}
+
+input CreateReleaseInput {
+  workflowId: ID!
+  pipelineRunId: ID!
+  version: String!
+  commitSha: String
+  image: String
+  artifactUrl: String
+  metadata: String
+}
+
+input DeployReleaseInput {
+  releaseId: ID!
+  environmentId: ID!
+  strategy: String
+}
+
+extend type Query {
+  environments(orgId: ID!): [Environment!]!
+  releases(orgId: ID!, workflowId: ID): [Release!]!
+  deployments(orgId: ID!, environmentId: ID): [Deployment!]!
+  deployment(id: ID!): Deployment
+}
+
+extend type Mutation {
+  createEnvironment(orgId: ID!, input: CreateEnvironmentInput!): Environment!
+  createRelease(orgId: ID!, input: CreateReleaseInput!): Release!
+  deployRelease(orgId: ID!, input: DeployReleaseInput!): Deployment!
+  approveDeployment(orgId: ID!, deploymentId: ID!): Deployment!
+  rollbackDeployment(orgId: ID!, deploymentId: ID!): Deployment!
+}

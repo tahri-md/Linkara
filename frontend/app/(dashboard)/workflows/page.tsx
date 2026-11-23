@@ -44,6 +44,14 @@ const createWorkflowSchema = z
     jobs: z.array(jobSchema).min(1, "At least one job is required"),
     triggerType: z.enum(["MANUAL", "SCHEDULED", "WEBHOOK", "API"]),
     triggerConfig: z.string().optional(),
+    cdEnabled: z.boolean().default(false),
+    cdEnvironment: z.string().optional(),
+    cdTargetType: z.enum(["custom", "kubernetes", "aws", "ssh", "heroku"]).default("custom"),
+    cdStrategy: z.enum(["rolling", "canary", "blue-green"]).default("rolling"),
+    cdRequiresApproval: z.boolean().default(false),
+    cdImage: z.string().optional(),
+    cdDeployCommand: z.string().optional(),
+    cdHealthCheckUrl: z.string().optional(),
   })
   .superRefine((values, ctx) => {
     const ids = values.jobs.map((j) => j.id);
@@ -140,6 +148,14 @@ export default function WorkflowsPage() {
       jobs: DEFAULT_JOBS,
       triggerType: "MANUAL",
       triggerConfig: "",
+      cdEnabled: false,
+      cdEnvironment: "production",
+      cdTargetType: "custom",
+      cdStrategy: "rolling",
+      cdRequiresApproval: false,
+      cdImage: "alpine:3.20",
+      cdDeployCommand: "echo Deploying {{version}}",
+      cdHealthCheckUrl: "",
     },
   });
 
@@ -192,6 +208,10 @@ export default function WorkflowsPage() {
     }
 
     try {
+      const cdTargetConfig = {
+        ...(values.cdDeployCommand ? { deploy_command: values.cdDeployCommand } : {}),
+        ...(values.cdHealthCheckUrl ? { health_check_url: values.cdHealthCheckUrl } : {}),
+      };
       const response = await createWorkflow(selectedOrgId, {
         name: values.name,
         description: values.description || undefined,
@@ -212,8 +232,18 @@ export default function WorkflowsPage() {
             depends_on: job.dependsOn.length ? job.dependsOn : undefined,
             retry_count: job.retryCount,
             timeout: job.timeoutMinutes * 60 * 1000,
-
           })),
+          ...(values.cdEnabled ? {
+            cd: {
+              enabled: true,
+              environment: values.cdEnvironment || "production",
+              target_type: values.cdTargetType,
+              strategy: values.cdStrategy,
+              requires_approval: values.cdRequiresApproval,
+              image: values.cdImage || undefined,
+              target_config: JSON.stringify(cdTargetConfig),
+            },
+          } : {}),
         },
         triggers: [
           {
@@ -234,6 +264,14 @@ export default function WorkflowsPage() {
         jobs: DEFAULT_JOBS,
         triggerType: "MANUAL",
         triggerConfig: "",
+        cdEnabled: false,
+        cdEnvironment: "production",
+        cdTargetType: "custom",
+        cdStrategy: "rolling",
+        cdRequiresApproval: false,
+        cdImage: "alpine:3.20",
+        cdDeployCommand: "echo Deploying {{version}}",
+        cdHealthCheckUrl: "",
       });
       toast({ title: "Workflow created", description: `${response.createWorkflow.name} is ready.` });
     } catch (error) {
@@ -502,6 +540,46 @@ export default function WorkflowsPage() {
                     {form.formState.errors.jobs?.root?.message && (
                       <p className="text-sm text-red-400">{form.formState.errors.jobs.root.message}</p>
                     )}
+                  </div>
+
+                  <div className="space-y-4 rounded-md border border-ink-700 bg-ink-950/50 p-4">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <h3 className="text-sm font-semibold text-ink-100">CD / Deployment</h3>
+                        <p className="text-xs text-ink-500">Auto-deploy after a successful pipeline run.</p>
+                      </div>
+                      <FormField control={form.control} name="cdEnabled" render={({ field }) => (
+                        <FormItem className="flex items-center gap-2 space-y-0">
+                          <FormLabel className="text-xs text-ink-400">Enable</FormLabel>
+                          <FormControl><input type="checkbox" checked={!!field.value} onChange={(e) => field.onChange(e.target.checked)} /></FormControl>
+                        </FormItem>
+                      )} />
+                    </div>
+                    {form.watch("cdEnabled") ? (
+                      <div className="grid gap-3 md:grid-cols-2">
+                        <FormField control={form.control} name="cdEnvironment" render={({ field }) => (
+                          <FormItem><FormLabel>Environment</FormLabel><FormControl><Input placeholder="production" {...field} /></FormControl><FormMessage /></FormItem>
+                        )} />
+                        <FormField control={form.control} name="cdTargetType" render={({ field }) => (
+                          <FormItem><FormLabel>Target type</FormLabel><FormControl><select className="flex h-10 w-full rounded-md border border-ink-700 bg-ink-950 px-3 py-2 text-sm text-ink-100" {...field}><option value="custom">custom</option><option value="kubernetes">kubernetes</option><option value="aws">aws</option><option value="ssh">ssh</option><option value="heroku">heroku</option></select></FormControl><FormMessage /></FormItem>
+                        )} />
+                        <FormField control={form.control} name="cdStrategy" render={({ field }) => (
+                          <FormItem><FormLabel>Strategy</FormLabel><FormControl><select className="flex h-10 w-full rounded-md border border-ink-700 bg-ink-950 px-3 py-2 text-sm text-ink-100" {...field}><option value="rolling">rolling</option><option value="canary">canary</option><option value="blue-green">blue-green</option></select></FormControl><FormMessage /></FormItem>
+                        )} />
+                        <FormField control={form.control} name="cdImage" render={({ field }) => (
+                          <FormItem><FormLabel>Deploy image</FormLabel><FormControl><Input placeholder="alpine:3.20" {...field} /></FormControl><FormMessage /></FormItem>
+                        )} />
+                        <FormField control={form.control} name="cdDeployCommand" render={({ field }) => (
+                          <FormItem className="md:col-span-2"><FormLabel>Deploy command ({"{{version}}"}, {"{{image}}"})</FormLabel><FormControl><Textarea rows={3} placeholder="echo Deploy {{version}}" {...field} /></FormControl><FormMessage /></FormItem>
+                        )} />
+                        <FormField control={form.control} name="cdHealthCheckUrl" render={({ field }) => (
+                          <FormItem><FormLabel>Health check URL</FormLabel><FormControl><Input placeholder="https://app/health" {...field} /></FormControl><FormMessage /></FormItem>
+                        )} />
+                        <FormField control={form.control} name="cdRequiresApproval" render={({ field }) => (
+                          <FormItem className="flex items-center gap-2 space-y-0 pt-8"><FormControl><input type="checkbox" checked={!!field.value} onChange={(e) => field.onChange(e.target.checked)} /></FormControl><FormLabel>Require approval before deploy</FormLabel></FormItem>
+                        )} />
+                      </div>
+                    ) : null}
                   </div>
 
                   <div className="grid gap-4 md:grid-cols-2">

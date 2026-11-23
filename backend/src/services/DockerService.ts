@@ -336,27 +336,46 @@ export class DockerService {
     try {
       await this.pullImage(options.image);
       await this.checkoutRepo(options.repoUrl, options.ref, sourceVolume);
-      container = await this.createContainer(options, sourceVolume); await this.startContainer(container);
+      container = await this.createContainer(options, sourceVolume);
+      await this.startContainer(container);
       await jobService.updateJobContainerId(options.jobId, container.id);
 
-      // const outputPromise = this.streamContainerOutput(
-      //   container,
-      //   options.jobId,
-      // );
-
       const exitCode = await this.waitForContainer(container, options.timeout);
-      // const { stdout, stderr } = await outputPromise;
       const { stdout, stderr } = await this.collectLogs(container, options.jobId);
-      return {
-        exitCode,
-        stdout,
-        stderr,
-      };
+      return { exitCode, stdout, stderr };
     } finally {
-      if (container) {
-        await this.removeContainer(container);
-      }
+      if (container) await this.removeContainer(container);
       await this.removeVolume(sourceVolume);
+    }
+  }
+
+  async runCommand(options: { jobId: string; image: string; cmd: string[]; env?: Record<string, string>; workingDir?: string; timeout?: number; }): Promise<ContainerExecutionResult> {
+    let container: Docker.Container | null = null;
+    try {
+      await this.pullImage(options.image);
+      const envArray = options.env ? Object.entries(options.env).map(([k,v]) => `${k}=${v}`) : [];
+      container = await docker.createContainer({
+        Image: options.image,
+        Cmd: options.cmd,
+        Env: envArray,
+        WorkingDir: options.workingDir || "/app",
+        AttachStdout: true,
+        AttachStderr: true,
+        HostConfig: {
+          Memory: 512 * 1024 * 1024,
+          CpuQuota: 100000,
+          CpuPeriod: 100000,
+          NetworkMode: "bridge",
+          CapDrop: ["ALL"],
+          SecurityOpt: ["no-new-privileges"],
+        },
+      });
+      await this.startContainer(container);
+      const exitCode = await this.waitForContainer(container, options.timeout || 300000);
+      const { stdout, stderr } = await this.collectLogs(container, options.jobId);
+      return { exitCode, stdout, stderr };
+    } finally {
+      if (container) await this.removeContainer(container);
     }
   }
 

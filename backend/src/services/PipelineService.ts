@@ -269,5 +269,62 @@ export class PipelineService {
              WHERE id = $2`,
       [pipelineStatus, pipelineRunId],
     );
+
+    if (pipelineStatus === "success") {
+      await this.autoCreateReleaseAndDeploy(pipelineRunId).catch((err) => {
+        console.error(`[pipeline] CD auto-deploy failed for ${pipelineRunId}:`, err);
+      });
+    }
+  }
+
+  private async autoCreateReleaseAndDeploy(pipelineRunId: string) {
+    const runRes = await query(
+      `SELECT pr.id, pr.org_id, pr.workflow_id, pr.status, pr.trigger_data, w.definition
+       FROM pipeline_runs pr JOIN workflows w ON w.id=pr.workflow_id WHERE pr.id=$1`,
+      [pipelineRunId],
+    );
+    const run = runRes.rows[0];
+    if (!run || run.status !== 'success') return;
+    const existing = await query(`SELECT id FROM releases WHERE pipeline_run_id=$1 LIMIT 1`, [pipelineRunId]);
+    if (existing.rows[0]) return;
+    const def = typeof run.definition === 'string' ? JSON.parse(run.definition) : run.definition;
+    const cd = def?.cd;
+    if (!cd || !cd.enabled) return;
+    const triggerData = typeof run.trigger_data === 'string' ? JSON.parse(run.trigger_data) : (run.trigger_data || {});
+    const version = triggerData.commit_sha || triggerData.ref || `run-${pipelineRunId.slice(0,8)}-${Date.now()}`;
+    const image = cd.image || Object.values(def.jobs || {})[0]?.image || null;
+    const rel = await query(
+      `INSERT INTO releases (org_id, workflow_id, pipeline_run_id, version, commit_sha, image, metadata)
+       VALUES ($1,$2,$3,$4,$5,$6,$7::jsonb) RETURNING id`,
+      [run.org_id, run.workflow_id, pipelineRunId, String(version), triggerData.commit_sha || null, image, JSON.stringify({ auto: true })],
+    );
+    const releaseId = rel.rows[0].id;
+    const envName = cd.environment || 'production';
+    let env = await query(`SELECT id, requires_approval FROM environments WHERE org_id=$1 AND name=$2 LIMIT 1`, [run.org_id, envName]);
+    if (!env.rows[0]) {
+      env = await query(
+        `INSERT INTO environments (org_id, name, target_type, target_config, requires_approval)
+         VALUES ($1,$2,$3,$4::jsonb,$5) RETURNING id, requires_approval`,
+        [run.org_id, envName, cd.target_type || 'custom', JSON.stringify(cd.target_config || {}), !!cd.requires_approval],
+      );
+    }
+    const envRow = env.rows[0];
+    const active = await query(
+      `SELECT id FROM deployments WHERE environment_id=$1 AND status IN ('pending','waiting_approval','deploying') LIMIT 1`,
+      [envRow.id],
+    );
+    if (active.rows[0]) return;
+    const prev = await query(`SELECT id FROM deployments WHERE environment_id=$1 AND status='success' ORDER BY deployed_at DESC NULLS LAST, created_at DESC LIMIT 1`, [envRow.id]);
+    const approvalStatus = envRow.requires_approval ? 'pending' : 'not_required';
+    const status = envRow.requires_approval ? 'waiting_approval' : 'pending';
+    const dep = await query(
+      `INSERT INTO deployments (org_id, pipeline_run_id, environment_id, release_id, target_type, target_name, environment, status, strategy, approval_status, previous_deployment_id, details)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12::jsonb) RETURNING id`,
+      [run.org_id, pipelineRunId, envRow.id, releaseId, cd.target_type || 'custom', envName, envName, status, cd.strategy || 'rolling', approvalStatus, prev.rows[0]?.id || null, JSON.stringify({ auto: true, release_version: version })],
+    );
+    if (!envRow.requires_approval) {
+      const { deploymentQueue } = await import('../queue/queues.js');
+      await deploymentQueue.add('deploy', { deploymentId: dep.rows[0].id });
+    }
   }
 }

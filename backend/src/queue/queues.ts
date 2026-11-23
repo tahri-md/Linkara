@@ -36,6 +36,11 @@ export const logProcessingQueue = new Queue(queueNames.logProcessing, {
   defaultJobOptions,
 });
 
+export const deploymentQueue = new Queue(queueNames.deployment, {
+  connection: bullmqConnectionOptions,
+  defaultJobOptions,
+});
+
 export const jobExecutionQueueEvents = new QueueEvents(
   queueNames.jobExecution,
   {
@@ -49,6 +54,10 @@ export const logProcessingQueueEvents = new QueueEvents(
     connection: bullmqConnectionOptions,
   },
 );
+
+export const deploymentQueueEvents = new QueueEvents(queueNames.deployment, {
+  connection: bullmqConnectionOptions,
+});
 
 const registerQueueEventLogs = (
   events: QueueEvents,
@@ -183,8 +192,10 @@ export async function initializeQueueInfrastructure(): Promise<void> {
   await Promise.all([
     jobExecutionQueue.waitUntilReady(),
     logProcessingQueue.waitUntilReady(),
+    deploymentQueue.waitUntilReady(),
     jobExecutionQueueEvents.waitUntilReady(),
     logProcessingQueueEvents.waitUntilReady(),
+    deploymentQueueEvents.waitUntilReady(),
   ]);
 
   registerQueueEventLogs(jobExecutionQueueEvents, queueNames.jobExecution);
@@ -206,6 +217,7 @@ export async function initializeQueueInfrastructure(): Promise<void> {
     });
   });
   registerQueueEventLogs(logProcessingQueueEvents, queueNames.logProcessing);
+  registerQueueEventLogs(deploymentQueueEvents, queueNames.deployment);
 
   listenersInitialized = true;
 
@@ -218,8 +230,10 @@ export async function closeQueueInfrastructure(): Promise<void> {
   await Promise.all([
     jobExecutionQueueEvents.close(),
     logProcessingQueueEvents.close(),
+    deploymentQueueEvents.close(),
     jobExecutionQueue.close(),
     logProcessingQueue.close(),
+    deploymentQueue.close(),
   ]);
 }
 

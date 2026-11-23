@@ -9,6 +9,7 @@ import { notificationResolvers } from './notification.js';
 import { rbacResolvers } from './rbac.js';
 import { tenancyResolvers } from './tenancy.js';
 import { artifactResolvers } from './artifact.js';
+import { deploymentResolvers } from './deployment.js';
 
 export const resolvers = {
   Query: {
@@ -23,6 +24,7 @@ export const resolvers = {
     ...rbacResolvers.Query,
     ...tenancyResolvers.Query,
     ...artifactResolvers.Query,
+    ...deploymentResolvers.Query,
   },
   Mutation: {
     ...authResolvers.Mutation,
@@ -34,6 +36,7 @@ export const resolvers = {
     ...notificationResolvers.Mutation,
     ...rbacResolvers.Mutation,
     ...tenancyResolvers.Mutation,
+    ...deploymentResolvers.Mutation,
   },
   User: authResolvers.User,
   Job: jobResolvers.Job,
@@ -45,5 +48,5 @@ export const resolvers = {
   Webhook: webhookResolvers.Webhook,
   JobLog: jobResolvers.JobLog,
   OrgMember: organizationResolvers.OrgMember,
-  
+  Deployment: deploymentResolvers.Deployment,
 };

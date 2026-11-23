@@ -56,9 +56,20 @@ export interface GqlWorkflowRepository {
   ref: string | null;
 }
 
+export interface GqlWorkflowCDConfig {
+  enabled: boolean;
+  environment?: string | null;
+  target_type?: string | null;
+  target_config?: string | null;
+  requires_approval?: boolean | null;
+  strategy?: string | null;
+  image?: string | null;
+}
+
 export interface GqlWorkflowDefinition {
   jobs: GqlWorkflowJobDefinition[];
   repository: GqlWorkflowRepository | null;
+  cd?: GqlWorkflowCDConfig | null;
 }
 
 export interface GqlWorkflow {
@@ -142,6 +153,16 @@ export interface GqlWorkflowTriggerInput {
   config?: string | null;
 }
 
+export interface GqlWorkflowCDInput {
+  enabled: boolean;
+  environment?: string;
+  target_type?: string;
+  target_config?: string;
+  requires_approval?: boolean;
+  strategy?: string;
+  image?: string;
+}
+
 export interface GqlCreateWorkflowInput {
   name: string;
   description?: string;
@@ -151,6 +172,7 @@ export interface GqlCreateWorkflowInput {
       url: string;
       ref?: string;
     };
+    cd?: GqlWorkflowCDInput;
   };
   triggers: GqlWorkflowTriggerInput[];
   is_active?: boolean;
@@ -162,9 +184,10 @@ export interface GraphQLResponse<TData> {
 }
 
 
-export function createGraphQLClient() {
+export function createGraphQLClient(csrfToken: string | null = null) {
   const client = new GraphQLClient(GRAPHQL_URL, {
     credentials: "include",
+    headers: csrfToken ? { "x-csrf-token": csrfToken } : {},
   });
 
   return client;
@@ -177,6 +200,10 @@ export async function requestGraphQL<TData, TVariables extends GraphQLVariables 
   try {
     return await performGraphQL<TData, TVariables>(query, variables);
   } catch (error) {
+    if (error instanceof ClientError && error.response.status === 403) {
+      resetCsrfToken();
+      return performGraphQL<TData, TVariables>(query, variables);
+    }
     if (!isAuthenticationError(error)) throw error;
     try {
       await refreshCookieSession();
@@ -191,12 +218,42 @@ async function performGraphQL<TData, TVariables extends GraphQLVariables>(
   query: string,
   variables?: TVariables,
 ): Promise<TData> {
-  const client = createGraphQLClient();
+  const client = createGraphQLClient(await getCsrfToken());
   if (variables === undefined) {
     return (client.request as (document: string) => Promise<TData>)(query);
   }
 
   return (client.request as (document: string, variables: TVariables) => Promise<TData>)(query, variables);
+}
+
+let csrfTokenCache: string | null | undefined;
+let csrfTokenPromise: Promise<string | null> | null = null;
+
+async function getCsrfToken(): Promise<string | null> {
+  if (csrfTokenCache !== undefined) return csrfTokenCache;
+  if (!csrfTokenPromise) {
+    csrfTokenPromise = (async () => {
+      const baseUrl = GRAPHQL_URL.startsWith("http")
+        ? GRAPHQL_URL
+        : typeof window !== "undefined" ? window.location.origin : "http://localhost:3000";
+      const response = await fetch(new URL("/auth/csrf", baseUrl), {
+        credentials: "include",
+        cache: "no-store",
+      });
+      if (!response.ok) throw new Error("Unable to get a CSRF token");
+      const payload = await response.json() as { csrfToken: string | null };
+      csrfTokenCache = payload.csrfToken;
+      return csrfTokenCache;
+    })().finally(() => {
+      csrfTokenPromise = null;
+    });
+  }
+  return csrfTokenPromise;
+}
+
+function resetCsrfToken(): void {
+  csrfTokenCache = undefined;
+  csrfTokenPromise = null;
 }
 
 function isAuthenticationError(error: unknown): error is ClientError {
@@ -209,6 +266,7 @@ let refreshPromise: Promise<void> | null = null;
 
 function refreshCookieSession(): Promise<void> {
   if (!refreshPromise) {
+    resetCsrfToken();
     refreshPromise = performGraphQL<{ refreshSession: boolean }, GraphQLVariables>(
       `mutation RefreshSession { refreshSession }`,
     ).then(({ refreshSession }) => {
@@ -238,7 +296,7 @@ export async function loginRequest(input: {
   email: string;
   password: string;
 }): Promise<{ login: AuthResponse }> {
-  return requestGraphQL<{ login: AuthResponse }>(`
+  const response = await requestGraphQL<{ login: AuthResponse }>(`
     mutation Login($email: String!, $password: String!) {
       login(email: $email, password: $password) {
         user {
@@ -251,6 +309,8 @@ export async function loginRequest(input: {
       }
     }
   `, input);
+  resetCsrfToken();
+  return response;
 }
 
 export async function signupRequest(input: {
@@ -258,7 +318,7 @@ export async function signupRequest(input: {
   password: string;
   name?: string;
 }): Promise<{ register: AuthResponse }> {
-  return requestGraphQL<{ register: AuthResponse }>(`
+  const response = await requestGraphQL<{ register: AuthResponse }>(`
     mutation Register($email: String!, $password: String!, $name: String) {
       register(email: $email, password: $password, name: $name) {
         user {
@@ -271,10 +331,16 @@ export async function signupRequest(input: {
       }
     }
   `, input);
+  resetCsrfToken();
+  return response;
 }
 
 export async function logoutRequest(): Promise<{ logout: boolean }> {
-  return requestGraphQL<{ logout: boolean }>(`mutation Logout { logout }`);
+  try {
+    return await requestGraphQL<{ logout: boolean }>(`mutation Logout { logout }`);
+  } finally {
+    resetCsrfToken();
+  }
 }
 
 export async function refreshSessionRequest(): Promise<void> {
@@ -288,12 +354,14 @@ export async function changePasswordRequest(
   currentPassword: string,
   newPassword: string,
 ): Promise<{ changePassword: boolean }> {
-  return requestGraphQL<{ changePassword: boolean }>(
+  const response = await requestGraphQL<{ changePassword: boolean }>(
     `mutation ChangePassword($currentPassword: String!, $newPassword: String!) {
       changePassword(currentPassword: $currentPassword, newPassword: $newPassword)
     }`,
     { currentPassword, newPassword },
   );
+  if (response.changePassword) resetCsrfToken();
+  return response;
 }
 
 export async function fetchOrganizations(): Promise<{ organizations: GqlOrganization[] }> {
@@ -484,6 +552,15 @@ export async function fetchWorkflows(
                 run
               }
             }
+            cd {
+              enabled
+              environment
+              target_type
+              target_config
+              requires_approval
+              strategy
+              image
+            }
           }
           triggers {
             type
@@ -526,6 +603,15 @@ export async function createWorkflow(
               run
             }
           }
+          cd {
+            enabled
+            environment
+            target_type
+            target_config
+            requires_approval
+            strategy
+            image
+          }
         }
         triggers {
           type
@@ -563,6 +649,15 @@ export async function fetchWorkflow(id: string): Promise<{ workflow: GqlWorkflow
             steps {
               run
             }
+          }
+          cd {
+            enabled
+            environment
+            target_type
+            target_config
+            requires_approval
+            strategy
+            image
           }
         }
         triggers {
@@ -744,15 +839,17 @@ export async function updateWorkflow(
         name
         description
         definition {
+          repository { url ref }
           jobs {
             id
             name
             image
             depends_on
-            steps {
-              run
-            }
+            retry_count
+            timeout
+            steps { run }
           }
+          cd { enabled environment target_type target_config requires_approval strategy image }
         }
         triggers {
           type
@@ -791,15 +888,17 @@ export async function restoreWorkflow(
         name
         description
         definition {
+          repository { url ref }
           jobs {
             id
             name
             image
             depends_on
-            steps {
-              run
-            }
+            retry_count
+            timeout
+            steps { run }
           }
+          cd { enabled environment target_type target_config requires_approval strategy image }
         }
         triggers {
           type

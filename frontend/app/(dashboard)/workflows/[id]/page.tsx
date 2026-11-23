@@ -202,6 +202,26 @@ export default function WorkflowDetailPage() {
 
       <Card className="border-ink-700 bg-ink-900/90">
         <CardHeader>
+          <CardTitle>CD / Deployment</CardTitle>
+          <CardDescription>Auto-deploy configuration applied after successful pipeline runs.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          {workflow.definition.cd?.enabled ? (
+            <div className="space-y-2 text-sm text-ink-300">
+              <p><span className="text-ink-500">Environment:</span> {workflow.definition.cd.environment || "production"}</p>
+              <p><span className="text-ink-500">Target:</span> {workflow.definition.cd.target_type || "custom"} / {workflow.definition.cd.strategy || "rolling"}</p>
+              <p><span className="text-ink-500">Approval:</span> {workflow.definition.cd.requires_approval ? "required" : "not required"}</p>
+              <p><span className="text-ink-500">Deploy image:</span> {workflow.definition.cd.image || "-"}</p>
+              <pre className="overflow-auto rounded-xl bg-ink-950/60 p-4 font-mono text-xs text-ink-100">{prettyJson(workflow.definition.cd.target_config ? JSON.parse(workflow.definition.cd.target_config) : {})}</pre>
+            </div>
+          ) : (
+            <p className="text-sm text-ink-500">CD not enabled for this workflow.</p>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card className="border-ink-700 bg-ink-900/90">
+        <CardHeader>
           <CardTitle>Definition</CardTitle>
           <CardDescription>Workflow definition payload and job graph.</CardDescription>
         </CardHeader>

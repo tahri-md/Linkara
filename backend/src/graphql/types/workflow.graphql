@@ -28,9 +28,20 @@ input WorkflowRepositoryInput {
   url: String!
   ref: String
 }
+type WorkflowCDConfig {
+  enabled: Boolean!
+  environment: String
+  target_type: String
+  target_config: String
+  requires_approval: Boolean
+  strategy: String
+  image: String
+}
+
 type WorkflowDefinition {
   jobs: [WorkflowJobDefinition!]!
   repository: WorkflowRepository
+  cd: WorkflowCDConfig
 }
 
 type WorkflowTrigger {
@@ -72,9 +83,20 @@ input UpdateWorkflowInput {
   is_active: Boolean
 }
 
+input WorkflowCDConfigInput {
+  enabled: Boolean!
+  environment: String
+  target_type: String
+  target_config: String
+  requires_approval: Boolean
+  strategy: String
+  image: String
+}
+
 input WorkflowDefinitionInput {
   jobs: [WorkflowJobDefinitionInput!]!
   repository: WorkflowRepositoryInput!
+  cd: WorkflowCDConfigInput
 }
 
 input WorkflowJobDefinitionInput {

@@ -45,6 +45,7 @@ export const queueConfig: QueueConfig = {
 export const queueNames = {
   jobExecution: "job-execution-queue",
   logProcessing: "log-processing-queue",
+  deployment: "deployment-queue",
 } as const;
 
 // Plain connection options for bullmq (avoids the ioredis version conflict
