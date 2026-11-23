@@ -349,14 +349,28 @@ export class DockerService {
     }
   }
 
-  async runCommand(options: { jobId: string; image: string; cmd: string[]; env?: Record<string, string>; workingDir?: string; timeout?: number; }): Promise<ContainerExecutionResult> {
+  async runCommand(options: { jobId: string; image: string; cmd: string[]; env?: Record<string, string>; workingDir?: string; timeout?: number; files?: { path: string; content: string; mode?: string }[]; }): Promise<ContainerExecutionResult> {
     let container: Docker.Container | null = null;
     try {
       await this.pullImage(options.image);
       const envArray = options.env ? Object.entries(options.env).map(([k,v]) => `${k}=${v}`) : [];
+      let cmd = options.cmd;
+      if (options.files && options.files.length > 0) {
+        const lines = ['set -eu'];
+        for (const f of options.files) {
+          const b64 = Buffer.from(f.content, 'utf8').toString('base64');
+          const dir = f.path.includes('/') ? f.path.slice(0, f.path.lastIndexOf('/')) || '/' : '.';
+          lines.push(`mkdir -p ${JSON.stringify(dir)}`);
+          lines.push(`echo ${JSON.stringify(b64)} | base64 -d > ${JSON.stringify(f.path)}`);
+          lines.push(`chmod ${f.mode || '600'} ${JSON.stringify(f.path)}`);
+        }
+        const original = options.cmd.length === 3 && options.cmd[0] === '/bin/sh' && options.cmd[1] === '-c' ? options.cmd[2] : options.cmd.map((c)=>JSON.stringify(c)).join(' ');
+        lines.push(original);
+        cmd = ['/bin/sh', '-c', lines.join('\n')];
+      }
       container = await docker.createContainer({
         Image: options.image,
-        Cmd: options.cmd,
+        Cmd: cmd,
         Env: envArray,
         WorkingDir: options.workingDir || "/app",
         AttachStdout: true,

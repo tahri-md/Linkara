@@ -52,6 +52,8 @@ const createWorkflowSchema = z
     cdImage: z.string().optional(),
     cdDeployCommand: z.string().optional(),
     cdHealthCheckUrl: z.string().optional(),
+    cdSecretEnv: z.string().optional(),
+    cdKubeconfigSecret: z.string().optional(),
   })
   .superRefine((values, ctx) => {
     const ids = values.jobs.map((j) => j.id);
@@ -156,6 +158,8 @@ export default function WorkflowsPage() {
       cdImage: "alpine:3.20",
       cdDeployCommand: "echo Deploying {{version}}",
       cdHealthCheckUrl: "",
+      cdSecretEnv: "",
+      cdKubeconfigSecret: "",
     },
   });
 
@@ -208,9 +212,16 @@ export default function WorkflowsPage() {
     }
 
     try {
+      let secretEnv: Record<string, string> | undefined;
+      if (values.cdSecretEnv?.trim()) {
+        try { secretEnv = JSON.parse(values.cdSecretEnv); } catch { throw new Error('CD secret env must be valid JSON (e.g. {"AWS_KEY":"MY_SECRET"})'); }
+      }
+      const cdFiles = values.cdKubeconfigSecret?.trim() ? [{ path: "/root/.kube/config", secret: values.cdKubeconfigSecret.trim(), mode: "600" }] : undefined;
       const cdTargetConfig = {
         ...(values.cdDeployCommand ? { deploy_command: values.cdDeployCommand } : {}),
         ...(values.cdHealthCheckUrl ? { health_check_url: values.cdHealthCheckUrl } : {}),
+        ...(secretEnv && Object.keys(secretEnv).length ? { secret_env: secretEnv } : {}),
+        ...(cdFiles ? { files: cdFiles } : {}),
       };
       const response = await createWorkflow(selectedOrgId, {
         name: values.name,
@@ -272,6 +283,8 @@ export default function WorkflowsPage() {
         cdImage: "alpine:3.20",
         cdDeployCommand: "echo Deploying {{version}}",
         cdHealthCheckUrl: "",
+        cdSecretEnv: "",
+        cdKubeconfigSecret: "",
       });
       toast({ title: "Workflow created", description: `${response.createWorkflow.name} is ready.` });
     } catch (error) {
@@ -575,8 +588,14 @@ export default function WorkflowsPage() {
                         <FormField control={form.control} name="cdHealthCheckUrl" render={({ field }) => (
                           <FormItem><FormLabel>Health check URL</FormLabel><FormControl><Input placeholder="https://app/health" {...field} /></FormControl><FormMessage /></FormItem>
                         )} />
+                        <FormField control={form.control} name="cdKubeconfigSecret" render={({ field }) => (
+                          <FormItem><FormLabel>Kubeconfig secret name</FormLabel><FormControl><Input placeholder="K8S_KUBECONFIG" {...field} /></FormControl><FormMessage /></FormItem>
+                        )} />
+                        <FormField control={form.control} name="cdSecretEnv" render={({ field }) => (
+                          <FormItem className="md:col-span-2"><FormLabel>Secret env JSON (env var → secret name)</FormLabel><FormControl><Textarea rows={2} placeholder='{"AWS_ACCESS_KEY_ID":"AWS_KEY"}' {...field} /></FormControl><FormMessage /></FormItem>
+                        )} />
                         <FormField control={form.control} name="cdRequiresApproval" render={({ field }) => (
-                          <FormItem className="flex items-center gap-2 space-y-0 pt-8"><FormControl><input type="checkbox" checked={!!field.value} onChange={(e) => field.onChange(e.target.checked)} /></FormControl><FormLabel>Require approval before deploy</FormLabel></FormItem>
+                          <FormItem className="flex items-center gap-2 space-y-0 md:col-span-2"><FormControl><input type="checkbox" checked={!!field.value} onChange={(e) => field.onChange(e.target.checked)} /></FormControl><FormLabel>Require approval before deploy</FormLabel></FormItem>
                         )} />
                       </div>
                     ) : null}

@@ -157,9 +157,17 @@ export class DeploymentService {
       let detail: any = { simulated: true, message: 'No deploy_command configured; marked as deployed.' };
       if (cfg.deploy_command) {
         const { dockerService } = await import('./DockerService.js');
+        const { secretsService } = await import('./SecretsService.js');
+        const secretEnv = (cfg.secret_env && typeof cfg.secret_env === 'object') ? cfg.secret_env as Record<string, string> : {};
+        const filesCfg = Array.isArray(cfg.files) ? cfg.files : [];
+        const needed = Array.from(new Set([...Object.values(secretEnv), ...filesCfg.map((f: any) => f?.secret).filter(Boolean)]));
+        const secrets = needed.length > 0 ? await secretsService.getSecretsMap(d.org_id, needed) : {};
+        const env: Record<string, string> = { ...(cfg.env || {}) };
+        for (const [k, secretName] of Object.entries(secretEnv)) env[k] = secrets[secretName];
+        const files = filesCfg.map((f: any) => ({ path: String(f.path), content: secrets[String(f.secret)], mode: f.mode ? String(f.mode) : '600' }));
         const image = d.image || cfg.image || 'alpine:3.20';
         const cmd = String(cfg.deploy_command).replaceAll('{{version}}', d.version || '').replaceAll('{{image}}', d.image || '');
-        const out = await dockerService.runCommand({ jobId: `deploy-${deploymentId}`, image, cmd: ['/bin/sh','-c', cmd], env: cfg.env || {}, timeout: cfg.timeout_ms || 300000 });
+        const out = await dockerService.runCommand({ jobId: `deploy-${deploymentId}`, image, cmd: ['/bin/sh','-c', cmd], env, files, timeout: cfg.timeout_ms || 300000 });
         detail = { simulated: false, exitCode: out.exitCode, stdout: out.stdout.slice(-4000), stderr: out.stderr.slice(-4000) };
         if (out.exitCode !== 0) throw new Error(out.stderr || `Deploy command failed with exit ${out.exitCode}`);
       }
