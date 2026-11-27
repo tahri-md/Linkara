@@ -310,7 +310,7 @@ export default function WorkflowsPage() {
     <Card className="border-ink-700 bg-ink-900/90">
       <CardHeader className="flex-row items-start justify-between gap-4 space-y-0">
         <div>
-          <Badge className="border-mint-500/30 bg-mint-500/10 text-mint-400">Workflows</Badge>
+          <Badge className="border-primary/30 bg-primary/10 text-primary">Workflows</Badge>
           <CardTitle className="mt-3 text-2xl">Workflow inventory</CardTitle>
           <CardDescription>
             {selectedOrg ? `Showing workflows for ${selectedOrg.name}` : "Select an organization to view workflows."}
@@ -542,7 +542,7 @@ export default function WorkflowsPage() {
                                       >
                                         <input
                                           type="checkbox"
-                                          className="accent-mint-500"
+                                          className="accent-primary"
                                           checked={field.value?.includes(other.id)}
                                           onChange={(e) => {
                                             const next = e.target.checked

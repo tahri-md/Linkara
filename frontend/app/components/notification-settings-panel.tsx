@@ -111,7 +111,7 @@ export function NotificationSettingsPanel({
                             name="notifyOn"
                             checked={notifyOn === "all"}
                             onChange={() => setNotifyOn("all")}
-                            className="accent-mint-500"
+                            className="accent-primary"
                         />
                         Every run
                     </label>
@@ -121,7 +121,7 @@ export function NotificationSettingsPanel({
                             name="notifyOn"
                             checked={notifyOn === "failure_only"}
                             onChange={() => setNotifyOn("failure_only")}
-                            className="accent-mint-500"
+                            className="accent-primary"
                         />
                         Failures only
                     </label>
@@ -133,7 +133,7 @@ export function NotificationSettingsPanel({
                 <label className="flex items-center gap-1.5 text-sm text-ink-300">
                     <input
                         type="checkbox"
-                        className="accent-mint-500"
+                        className="accent-primary"
                         checked={emailOnSuccess}
                         onChange={(e) => setEmailOnSuccess(e.target.checked)}
                     />
@@ -142,7 +142,7 @@ export function NotificationSettingsPanel({
                 <label className="flex items-center gap-1.5 text-sm text-ink-300">
                     <input
                         type="checkbox"
-                        className="accent-mint-500"
+                        className="accent-primary"
                         checked={emailOnFailure}
                         onChange={(e) => setEmailOnFailure(e.target.checked)}
                     />

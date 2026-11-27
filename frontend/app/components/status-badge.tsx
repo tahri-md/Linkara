@@ -6,7 +6,7 @@ export function StatusBadge({ status }: { status: string | null | undefined }) {
 
   const classes =
     normalized === "success" || normalized === "succeeded"
-      ? "border-mint-500/40 bg-mint-500/10 text-mint-400"
+      ? "border-primary/40 bg-primary/10 text-primary"
       : normalized === "failed" || normalized === "failure"
         ? "border-red-500/40 bg-red-500/10 text-red-400"
         : normalized === "running" || normalized === "pending"

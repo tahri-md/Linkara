@@ -104,9 +104,9 @@ export default function DashboardPage() {
 
   return (
     <div className="space-y-6">
-      <section className="flex flex-col gap-4 rounded-[1.5rem] border border-ink-700 bg-ink-900 p-6 shadow-glow lg:flex-row lg:items-center lg:justify-between">
+      <section className="flex flex-col gap-4 rounded-lg border border-ink-700 bg-ink-900 p-6 shadow-[0_0_0_1px_rgba(255,122,0,0.25),0_12px_48px_rgba(51,24,0,0.35)] lg:flex-row lg:items-center lg:justify-between">
         <div className="space-y-2">
-          <Badge className="border-mint-500/30 bg-mint-500/10 text-mint-400">Control plane overview</Badge>
+          <Badge className="border-primary/30 bg-primary/10 text-primary">Control plane overview</Badge>
           <h1 className="text-3xl font-semibold tracking-tight text-ink-100">Operate your delivery pipeline from one place.</h1>
           <p className="max-w-2xl text-sm text-ink-500">
             Monitor organizations, workflows, and live pipeline activity from the real GraphQL backend.
@@ -149,7 +149,7 @@ export default function DashboardPage() {
                 <CardDescription>{stat.label}</CardDescription>
                 <CardTitle className="flex items-end justify-between text-3xl">
                   {stat.value}
-                  <Icon className="mb-1 h-5 w-5 text-mint-400" />
+                  <Icon className="mb-1 h-5 w-5 text-primary" />
                 </CardTitle>
               </CardHeader>
             </Card>
@@ -177,16 +177,16 @@ export default function DashboardPage() {
                     <Link
                       key={workflow.id}
                       href={`/workflows/${workflow.id}`}
-                      className="group block rounded-2xl border border-ink-700 bg-ink-950/40 p-4 transition-[transform,border-color,background-color,box-shadow] duration-200 ease-out hover:-translate-y-1 hover:border-mint-500/50 hover:bg-ink-900 hover:shadow-[0_10px_24px_rgba(101,198,53,0.12)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-mint-400/50 focus-visible:ring-offset-2 focus-visible:ring-offset-ink-900"
+                      className="group block rounded-lg border border-ink-700 bg-ink-950/40 p-4 transition-[transform,border-color,background-color,box-shadow] duration-200 ease-out hover:-translate-y-1 hover:border-primary/50 hover:bg-ink-900 hover:shadow-[0_10px_24px_rgba(255,122,0,0.12)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-2 focus-visible:ring-offset-ink-900"
                     >
                       <div className="flex items-start justify-between gap-3">
                         <div>
-                          <p className="font-medium text-ink-100 transition-colors group-hover:text-mint-400">
+                          <p className="font-medium text-ink-100 transition-colors group-hover:text-primary">
                             {workflow.name}
                           </p>
                           <p className="mt-1 text-sm text-ink-500">{workflow.description ?? "No description"}</p>
                         </div>
-                        <Badge className={cn("border", workflow.is_active ? "border-mint-500/30 bg-mint-500/10 text-mint-400" : "border-ink-700 bg-ink-800 text-ink-500")}>{workflow.is_active ? "active" : "inactive"}</Badge>
+                        <Badge className={cn("border", workflow.is_active ? "border-primary/30 bg-primary/10 text-primary" : "border-ink-700 bg-ink-800 text-ink-500")}>{workflow.is_active ? "active" : "inactive"}</Badge>
                       </div>
                       <div className="mt-4 flex flex-wrap gap-2 text-xs text-ink-500">
                         <span>{workflow.definition.jobs.length} jobs</span>
@@ -211,10 +211,10 @@ export default function DashboardPage() {
                   <p className="text-sm text-ink-500">No pipeline runs found.</p>
                 ) : (
                   pipelineRuns.map((run) => (
-                    <Link key={run.id} href={`/runs/${run.id}`} className="group block rounded-2xl border border-ink-700 bg-ink-950/40 p-4 transition-[transform,border-color,background-color,box-shadow] duration-200 ease-out hover:-translate-y-1 hover:border-mint-500/50 hover:bg-ink-900 hover:shadow-[0_10px_24px_rgba(101,198,53,0.12)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-mint-400/50 focus-visible:ring-offset-2 focus-visible:ring-offset-ink-900">
+                    <Link key={run.id} href={`/runs/${run.id}`} className="group block rounded-lg border border-ink-700 bg-ink-950/40 p-4 transition-[transform,border-color,background-color,box-shadow] duration-200 ease-out hover:-translate-y-1 hover:border-primary/50 hover:bg-ink-900 hover:shadow-[0_10px_24px_rgba(255,122,0,0.12)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-2 focus-visible:ring-offset-ink-900">
                       <div className="flex items-start justify-between gap-3">
                         <div>
-                          <p className="font-medium text-ink-100 transition-colors group-hover:text-mint-400">Run {run.id.slice(0, 8)}</p>
+                          <p className="font-medium text-ink-100 transition-colors group-hover:text-primary">Run {run.id.slice(0, 8)}</p>
                           <p className="text-sm text-ink-500">Workflow {run.workflow_id.slice(0, 8)} •{new Date(Number(run.created_at)).toLocaleString()}</p>
                         </div>
                         <StatusBadge status={run.status} />
@@ -242,13 +242,13 @@ export default function DashboardPage() {
                   <div
                     key={org.id}
                     className={cn(
-                      "rounded-2xl border p-4 text-left transition-[transform,border-color,background-color,box-shadow] duration-200 ease-out",
+                      "rounded-lg border p-4 text-left transition-[transform,border-color,background-color,box-shadow] duration-200 ease-out",
                       org.id === selectedOrgId
-                        ? "border-mint-500/50 bg-mint-500/10 shadow-[0_8px_20px_rgba(101,198,53,0.1)]"
-                        : "border-ink-700 bg-ink-950/40 hover:-translate-y-1 hover:border-mint-500/50 hover:bg-ink-900 hover:shadow-[0_10px_24px_rgba(101,198,53,0.12)]",
+                        ? "border-primary/50 bg-primary/10 shadow-[0_8px_20px_rgba(255,122,0,0.1)]"
+                        : "border-ink-700 bg-ink-950/40 hover:-translate-y-1 hover:border-primary/50 hover:bg-ink-900 hover:shadow-[0_10px_24px_rgba(255,122,0,0.12)]",
                     )}
                   >
-                    <button type="button" className="w-full rounded-lg text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-mint-400/50" onClick={() => setSelectedOrgId(org.id)}>
+                    <button type="button" className="w-full rounded-lg text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50" onClick={() => setSelectedOrgId(org.id)}>
                       <p className="font-medium text-ink-100">{org.name}</p>
                       <p className="mt-1 text-sm text-ink-500">{org.description ?? org.slug}</p>
                       <p className="mt-3 text-xs text-ink-500">Owner {org.owner_id.slice(0, 8)}</p>

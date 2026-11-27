@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 
 function Table({ className, ...props }: React.ComponentProps<"table">) {
   return (
-    <div className="relative w-full overflow-auto rounded-2xl border border-ink-700 bg-ink-900">
+    <div className="relative w-full overflow-auto rounded-lg border border-ink-700 bg-ink-900">
       <table className={cn("w-full caption-bottom text-sm", className)} {...props} />
     </div>
   );

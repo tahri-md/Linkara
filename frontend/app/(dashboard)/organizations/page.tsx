@@ -99,9 +99,9 @@ export default function OrganizationsPage() {
 
   return (
     <div className="space-y-6">
-      <section className="flex flex-col gap-4 rounded-[1.5rem] border border-ink-700 bg-ink-900 p-6 shadow-glow lg:flex-row lg:items-end lg:justify-between">
+      <section className="flex flex-col gap-4 rounded-lg border border-ink-700 bg-ink-900 p-6 shadow-[0_0_0_1px_rgba(255,122,0,0.25),0_12px_48px_rgba(51,24,0,0.35)] lg:flex-row lg:items-end lg:justify-between">
         <div className="space-y-2">
-          <Badge className="border-mint-500/30 bg-mint-500/10 text-mint-400">Organizations</Badge>
+          <Badge className="border-primary/30 bg-primary/10 text-primary">Organizations</Badge>
           <h1 className="text-3xl font-semibold tracking-tight text-ink-100">Manage workspaces and ownership.</h1>
           <p className="max-w-2xl text-sm text-ink-500">
             Create new organizations, open their details, and manage access from the live backend.
@@ -204,7 +204,7 @@ export default function OrganizationsPage() {
             <CardHeader>
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
-                  <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-ink-700 bg-ink-950/40 text-mint-400">
+                  <div className="flex h-11 w-11 items-center justify-center rounded-lg border border-ink-700 bg-ink-950/40 text-primary">
                     <Building2 className="h-5 w-5" />
                   </div>
                   <div>

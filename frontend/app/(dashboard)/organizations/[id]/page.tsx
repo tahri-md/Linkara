@@ -176,9 +176,9 @@ export default function OrganizationDetailPage() {
 
   return (
     <div className="space-y-6">
-      <section className="flex flex-col gap-4 rounded-[1.5rem] border border-ink-700 bg-ink-900 p-6 shadow-glow lg:flex-row lg:items-start lg:justify-between">
+      <section className="flex flex-col gap-4 rounded-lg border border-ink-700 bg-ink-900 p-6 shadow-[0_0_0_1px_rgba(255,122,0,0.25),0_12px_48px_rgba(51,24,0,0.35)] lg:flex-row lg:items-start lg:justify-between">
         <div className="space-y-2">
-          <Badge className="border-mint-500/30 bg-mint-500/10 text-mint-400">Organization detail</Badge>
+          <Badge className="border-primary/30 bg-primary/10 text-primary">Organization detail</Badge>
           <h1 className="text-3xl font-semibold tracking-tight text-ink-100">{organization.name}</h1>
           <p className="max-w-3xl text-sm text-ink-500">{organization.description ?? "No description provided."}</p>
           <div className="flex flex-wrap gap-2 pt-2 text-xs text-ink-500">
@@ -231,7 +231,7 @@ export default function OrganizationDetailPage() {
                         <FormControl>
                           <select
                             {...field}
-                            className="flex h-10 w-full rounded-md border border-ink-700 bg-ink-800 px-3 py-2 text-sm text-ink-100 shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-mint-400/40 focus-visible:ring-offset-2 focus-visible:ring-offset-ink-950"
+                            className="flex h-10 w-full rounded-md border border-ink-700 bg-ink-800 px-3 py-2 text-sm text-ink-100 shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-2 focus-visible:ring-offset-ink-950"
                           >
                             {roleOptions.map((role) => (
                               <option key={role} value={role}>

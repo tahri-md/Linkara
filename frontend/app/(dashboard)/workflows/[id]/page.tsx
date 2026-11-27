@@ -94,7 +94,7 @@ export default function WorkflowDetailPage() {
     <div className="space-y-6">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <Badge className="border-mint-500/30 bg-mint-500/10 text-mint-400">Workflow detail</Badge>
+          <Badge className="border-primary/30 bg-primary/10 text-primary">Workflow detail</Badge>
           <h1 className="mt-3 text-3xl font-semibold text-ink-100">{workflow.name}</h1>
           <p className="mt-2 max-w-3xl text-sm text-ink-500">{workflow.description ?? "No description provided."}</p>
         </div>
@@ -177,12 +177,12 @@ export default function WorkflowDetailPage() {
             <p className="text-sm text-ink-500">No triggers configured.</p>
           ) : (
             workflow.triggers.map((trigger, index) => (
-              <div key={`${trigger.type}-${index}`} className="rounded-2xl border border-ink-700 bg-ink-950/40 p-4">
+              <div key={`${trigger.type}-${index}`} className="rounded-lg border border-ink-700 bg-ink-950/40 p-4">
                 <div className="flex items-center justify-between gap-3">
                   <p className="font-medium text-ink-100">{trigger.type}</p>
                   <Badge className="border-ink-700 bg-ink-800 text-ink-500">trigger {index + 1}</Badge>
                 </div>
-                <pre className="mt-3 overflow-auto rounded-xl bg-ink-950/60 p-4 font-mono text-xs text-ink-100">
+                <pre className="mt-3 overflow-auto rounded-md bg-ink-950/60 p-4 font-mono text-xs text-ink-100">
                   {prettyJson(trigger)}
                 </pre>
               </div>
@@ -212,7 +212,7 @@ export default function WorkflowDetailPage() {
               <p><span className="text-ink-500">Target:</span> {workflow.definition.cd.target_type || "custom"} / {workflow.definition.cd.strategy || "rolling"}</p>
               <p><span className="text-ink-500">Approval:</span> {workflow.definition.cd.requires_approval ? "required" : "not required"}</p>
               <p><span className="text-ink-500">Deploy image:</span> {workflow.definition.cd.image || "-"}</p>
-              <pre className="overflow-auto rounded-xl bg-ink-950/60 p-4 font-mono text-xs text-ink-100">{prettyJson(workflow.definition.cd.target_config ? JSON.parse(workflow.definition.cd.target_config) : {})}</pre>
+              <pre className="overflow-auto rounded-md bg-ink-950/60 p-4 font-mono text-xs text-ink-100">{prettyJson(workflow.definition.cd.target_config ? JSON.parse(workflow.definition.cd.target_config) : {})}</pre>
             </div>
           ) : (
             <p className="text-sm text-ink-500">CD not enabled for this workflow.</p>
@@ -226,7 +226,7 @@ export default function WorkflowDetailPage() {
           <CardDescription>Workflow definition payload and job graph.</CardDescription>
         </CardHeader>
         <CardContent>
-          <pre className="overflow-auto rounded-2xl border border-ink-700 bg-ink-950/60 p-4 font-mono text-xs text-ink-100">
+          <pre className="overflow-auto rounded-lg border border-ink-700 bg-ink-950/60 p-4 font-mono text-xs text-ink-100">
             {prettyJson(workflow.definition)}
           </pre>
         </CardContent>

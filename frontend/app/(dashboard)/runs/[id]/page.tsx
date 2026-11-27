@@ -81,7 +81,7 @@ export default function RunDetailPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <Badge className="border-mint-500/30 bg-mint-500/10 text-mint-400">Run detail</Badge>
+          <Badge className="border-primary/30 bg-primary/10 text-primary">Run detail</Badge>
           <h1 className="mt-3 text-3xl font-semibold text-ink-100">{run.id}</h1>
           <p className="mt-2 max-w-3xl text-sm text-ink-500">Live execution detail for the selected pipeline run.</p>
         </div>
