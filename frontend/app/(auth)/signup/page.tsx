@@ -54,7 +54,7 @@ export default function SignupPage() {
   return (
     <Card className="border-ink-700/80 bg-ink-900/95 shadow-2xl shadow-black/30 backdrop-blur">
       <CardHeader className="space-y-3">
-        <div className="inline-flex w-fit rounded-full border border-mint-400/20 bg-mint-500/10 px-3 py-1 text-xs font-medium uppercase tracking-[0.24em] text-mint-400">
+        <div className="inline-flex w-fit rounded-full border border-primary/20 bg-primary/10 px-3 py-1 text-xs font-medium uppercase tracking-[0.24em] text-primary">
           Start a workspace
         </div>
         <CardTitle className="text-2xl">Create account</CardTitle>
@@ -109,7 +109,7 @@ export default function SignupPage() {
         </Form>
         <p className="mt-6 text-sm text-ink-500">
           Already have access?{" "}
-          <Link href="/login" className="text-mint-400 hover:text-mint-500">
+          <Link href="/login" className="text-primary hover:text-primary">
             Sign in
           </Link>
         </p>

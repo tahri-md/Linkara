@@ -20,12 +20,10 @@ function formatBytes(bytes: number): string {
 export function JobArtifactsDialog({
   jobId,
   jobName,
-  token,
   trigger,
 }: {
   jobId: string;
   jobName: string;
-  token: string | null;
   trigger: React.ReactNode;
 }) {
   const [open, setOpen] = useState(false);
@@ -41,7 +39,7 @@ export function JobArtifactsDialog({
       setLoading(true);
       setError(null);
       try {
-        const res = await fetchJobArtifacts(token, jobId);
+        const res = await fetchJobArtifacts(jobId);
         if (!cancelled) setArtifacts(res.jobArtifacts);
       } catch (err) {
         if (!cancelled) {
@@ -55,7 +53,7 @@ export function JobArtifactsDialog({
     return () => {
       cancelled = true;
     };
-  }, [open, jobId, token]);
+  }, [open, jobId]);
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>

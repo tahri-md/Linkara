@@ -1,8 +1,11 @@
-import { AuthService } from '../../services/AuthService.js';
 import type { UserPublic } from '../../models/User.js';
+import { AuthService } from '../../services/AuthService.js';
 
 export interface Context {
   userId?: string;
+  sessionId?: string;
+  req: import("express").Request;
+  res: import("express").Response;
 }
 
 export interface RegisterArgs {
@@ -23,32 +26,51 @@ export const authResolvers: any = {
       }
       return await AuthService.getUserById(context.userId);
     },
-    async userByEmail(
-      _: any,
-      args: { email: string },
-      context: Context,
-    ): Promise<UserPublic | null> {
-      if (!context.userId) {
-        throw new Error('Authentication required');
-      }
-      return await AuthService.getUserByEmail(args.email);
-    },
   },
 
   Mutation: {
     async register(
-      _: any,
-      args: RegisterArgs
-    ): Promise<{ token: string; user: UserPublic }> {
-      return await AuthService.register({
+      _: unknown,
+      args: RegisterArgs,
+      context: Context,
+    ): Promise<{ user: UserPublic }> {
+      const user = await AuthService.register({
         email: args.email,
         password: args.password,
         name: args.name,
-      });
+      }, context.req, context.res);
+      return { user };
     },
 
-    async login(_: any, args: LoginArgs): Promise<{ token: string; user: UserPublic }> {
-      return await AuthService.login(args.email, args.password);
+    async login(
+      _: unknown,
+      args: LoginArgs,
+      context: Context,
+    ): Promise<{ user: UserPublic }> {
+      const user = await AuthService.login(args.email, args.password, context.req, context.res);
+      return { user };
+    },
+
+    async logout(_: unknown, __: unknown, context: Context): Promise<boolean> {
+      return AuthService.logout(context.req, context.res, context.sessionId);
+    },
+
+    async refreshSession(_: unknown, __: unknown, context: Context): Promise<boolean> {
+      return AuthService.refreshSession(context.req, context.res);
+    },
+
+    async changePassword(
+      _: unknown,
+      args: { currentPassword: string; newPassword: string },
+      context: Context,
+    ): Promise<boolean> {
+      if (!context.userId) throw new Error("Authentication required");
+      return AuthService.changePassword(
+        context.userId,
+        args.currentPassword,
+        args.newPassword,
+        context.res,
+      );
     },
   },
 

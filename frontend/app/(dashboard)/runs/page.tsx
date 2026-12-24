@@ -19,7 +19,7 @@ import { ChevronDown, Play, RefreshCcw } from "lucide-react";
 export default function RunsPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { token, loading } = useApp();
+  const { loading } = useApp();
   const [organizations, setOrganizations] = useState<GqlOrganization[]>([]);
   const [selectedOrgId, setSelectedOrgId] = useState<string | null>(searchParams.get("orgId"));
   const [workflowId] = useState<string | null>(searchParams.get("workflowId"));
@@ -33,11 +33,11 @@ export default function RunsPage() {
       return;
     }
 
-    void fetchOrganizations(token).then((response) => {
+    void fetchOrganizations().then((response) => {
       setOrganizations(response.organizations);
       setSelectedOrgId((current) => current ?? response.organizations[0]?.id ?? null);
     });
-  }, [loading, token]);
+  }, [loading]);
 
   useEffect(() => {
     if (!selectedOrgId || loading) {
@@ -62,7 +62,7 @@ export default function RunsPage() {
           return;
         }
 
-        const response = await fetchPipelineRuns(token, orgId, workflowId ?? undefined, 30, 0);
+        const response = await fetchPipelineRuns(orgId, workflowId ?? undefined, 30, 0);
         if (!cancelled) {
           setRuns(response.pipelineRuns.data);
         }
@@ -82,7 +82,7 @@ export default function RunsPage() {
       cancelled = true;
       clearInterval(intervalId);
     };
-  }, [loading, selectedOrgId, token, workflowId]);
+  }, [loading, selectedOrgId, workflowId]);
 
   const selectedOrg = useMemo(
     () => organizations.find((organization) => organization.id === selectedOrgId) ?? null,
@@ -105,12 +105,12 @@ export default function RunsPage() {
         },
       };
 
-      const response = await triggerPipelineRun(token, selectedOrgId, input);
+      const response = await triggerPipelineRun(selectedOrgId, input);
       toast({ title: "Workflow triggered", description: `Run ${response.triggerPipelineRun.id.slice(0, 8)} has been created.` });
       setIsTriggerOpen(false);
       
       // Reload runs immediately
-      const runsResponse = await fetchPipelineRuns(token, selectedOrgId, workflowId ?? undefined, 30, 0);
+      const runsResponse = await fetchPipelineRuns(selectedOrgId, workflowId ?? undefined, 30, 0);
       setRuns(runsResponse.pipelineRuns.data);
     } catch (error) {
       const message = error instanceof Error ? error.message : "Unable to trigger workflow";
@@ -124,7 +124,7 @@ export default function RunsPage() {
     <Card className="border-ink-700 bg-ink-900/90">
       <CardHeader className="flex-row items-start justify-between gap-4 space-y-0">
         <div>
-          <Badge className="border-mint-500/30 bg-mint-500/10 text-mint-400">Pipeline runs</Badge>
+          <Badge className="border-primary/30 bg-primary/10 text-primary">Pipeline runs</Badge>
           <CardTitle className="mt-3 text-2xl">Execution history</CardTitle>
           <CardDescription>
             {selectedOrg ? `Showing runs for ${selectedOrg.name}` : "Select an organization to view runs."}
@@ -149,7 +149,7 @@ export default function RunsPage() {
               ))}
             </DropdownMenuContent>
           </DropdownMenu>
-          <Button variant="outline" size="sm" onClick={() => void fetchPipelineRuns(token, selectedOrgId ?? "", workflowId ?? undefined, 30, 0).then((response) => setRuns(response.pipelineRuns.data))} disabled={!selectedOrgId}>
+          <Button variant="outline" size="sm" onClick={() => void fetchPipelineRuns(selectedOrgId ?? "", workflowId ?? undefined, 30, 0).then((response) => setRuns(response.pipelineRuns.data))} disabled={!selectedOrgId}>
             <RefreshCcw className="mr-2 h-4 w-4" />
             Refresh
           </Button>

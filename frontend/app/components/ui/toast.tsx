@@ -24,7 +24,7 @@ const ToastViewport = React.forwardRef<
 ToastViewport.displayName = ToastPrimitives.Viewport.displayName;
 
 const toastVariants = cva(
-  "group pointer-events-auto relative flex w-full items-start justify-between gap-3 overflow-hidden rounded-xl border bg-ink-900 p-4 pr-5 shadow-lg transition-all data-[state=open]:animate-in data-[state=closed]:animate-out data-[swipe=end]:animate-out data-[state=closed]:slide-out-to-right-full data-[state=open]:slide-in-from-bottom-full",
+  "group pointer-events-auto relative flex w-full items-start justify-between gap-3 overflow-hidden rounded-md border bg-ink-900 p-4 pr-5 shadow-lg transition-all data-[state=open]:animate-in data-[state=closed]:animate-out data-[swipe=end]:animate-out data-[state=closed]:slide-out-to-right-full data-[state=open]:slide-in-from-bottom-full",
   {
     variants: {
       variant: {
@@ -60,7 +60,7 @@ const ToastAction = React.forwardRef<
   <ToastPrimitives.Action
     ref={ref}
     className={cn(
-      "inline-flex h-8 shrink-0 items-center justify-center rounded-md border border-ink-700 bg-ink-800 px-3 text-xs font-medium text-ink-100 transition-colors hover:bg-ink-700 focus:outline-none focus:ring-2 focus:ring-mint-400/50",
+      "inline-flex h-8 shrink-0 items-center justify-center rounded-md border border-ink-700 bg-ink-800 px-3 text-xs font-medium text-ink-100 transition-colors hover:bg-ink-700 focus:outline-none focus:ring-2 focus:ring-primary/50",
       className,
     )}
     {...props}
@@ -75,7 +75,7 @@ const ToastClose = React.forwardRef<
   <ToastPrimitives.Close
     ref={ref}
     className={cn(
-      "absolute right-2 top-2 rounded-md p-1 text-ink-500 opacity-0 transition-opacity hover:text-ink-100 focus:opacity-100 focus:outline-none focus:ring-2 focus:ring-mint-400/50 group-hover:opacity-100",
+      "absolute right-2 top-2 rounded-md p-1 text-ink-500 opacity-0 transition-opacity hover:text-ink-100 focus:opacity-100 focus:outline-none focus:ring-2 focus:ring-primary/50 group-hover:opacity-100",
       className,
     )}
     {...props}

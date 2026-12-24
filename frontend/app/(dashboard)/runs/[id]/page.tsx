@@ -16,7 +16,7 @@ import { JobArtifactsDialog } from "@/components/job-artifacts-dialog";
 
 export default function RunDetailPage() {
   const params = useParams<{ id: string }>();
-  const { token, loading } = useApp();
+  const { loading } = useApp();
   const [run, setRun] = useState<GqlPipelineRunResponse | null>(null);
   const [isPolling, setIsPolling] = useState(false);
 
@@ -30,7 +30,7 @@ export default function RunDetailPage() {
     async function loadRun() {
       setIsPolling(true);
       try {
-        const response = await fetchPipelineRun(token, params.id);
+        const response = await fetchPipelineRun(params.id);
         if (!cancelled) {
           setRun(response.pipelineRun);
         }
@@ -50,7 +50,7 @@ export default function RunDetailPage() {
       cancelled = true;
       clearInterval(intervalId);
     };
-  }, [loading, params.id, token]);
+  }, [loading, params.id]);
 
   if (!params.id) {
     notFound();
@@ -81,7 +81,7 @@ export default function RunDetailPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <Badge className="border-mint-500/30 bg-mint-500/10 text-mint-400">Run detail</Badge>
+          <Badge className="border-primary/30 bg-primary/10 text-primary">Run detail</Badge>
           <h1 className="mt-3 text-3xl font-semibold text-ink-100">{run.id}</h1>
           <p className="mt-2 max-w-3xl text-sm text-ink-500">Live execution detail for the selected pipeline run.</p>
         </div>
@@ -190,7 +190,6 @@ export default function RunDetailPage() {
                       <JobLogsDialog
                         jobId={job.id}
                         jobName={job.job_name}
-                        token={token}
                         isRunning={job.status === "RUNNING"}
                         trigger={<Button variant="secondary" size="sm">View</Button>}
                       />
@@ -199,7 +198,6 @@ export default function RunDetailPage() {
                       <JobArtifactsDialog
                         jobId={job.id}
                         jobName={job.job_name}
-                        token={token}
                         trigger={<Button variant="secondary" size="sm">View</Button>}
                       />
                     </TableCell>

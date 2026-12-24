@@ -12,17 +12,18 @@ input UserInput {
   name: String
 }
 
-type AuthToken {
-  token: String!
+type AuthPayload {
   user: User!
 }
 
 type Query {
   me: User
-  userByEmail(email: String!): User
 }
 
 type Mutation {
-  register(email: String!, password: String!, name: String): AuthToken!
-  login(email: String!, password: String!): AuthToken!
+  register(email: String!, password: String!, name: String): AuthPayload!
+  login(email: String!, password: String!): AuthPayload!
+  logout: Boolean!
+  refreshSession: Boolean!
+  changePassword(currentPassword: String!, newPassword: String!): Boolean!
 }

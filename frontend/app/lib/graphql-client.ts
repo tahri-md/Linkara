@@ -1,4 +1,4 @@
-import { GraphQLClient, ClientError } from "graphql-request";
+import { ClientError, GraphQLClient } from "graphql-request";
 
 const DEFAULT_GRAPHQL_URL = "http://localhost:4000/graphql";
 const GRAPHQL_URL = process.env.NEXT_PUBLIC_GRAPHQL_URL ?? DEFAULT_GRAPHQL_URL;
@@ -14,8 +14,7 @@ export interface GqlUser {
   createdAt: string;
 }
 
-export interface AuthToken {
-  token: string;
+export interface AuthResponse {
   user: GqlUser;
 }
 
@@ -58,9 +57,20 @@ export interface GqlWorkflowRepository {
   ref: string | null;
 }
 
+export interface GqlWorkflowCDConfig {
+  enabled: boolean;
+  environment?: string | null;
+  target_type?: string | null;
+  target_config?: string | null;
+  requires_approval?: boolean | null;
+  strategy?: string | null;
+  image?: string | null;
+}
+
 export interface GqlWorkflowDefinition {
   jobs: GqlWorkflowJobDefinition[];
   repository: GqlWorkflowRepository | null;
+  cd?: GqlWorkflowCDConfig | null;
 }
 
 export interface GqlWorkflow {
@@ -144,6 +154,16 @@ export interface GqlWorkflowTriggerInput {
   config?: string | null;
 }
 
+export interface GqlWorkflowCDInput {
+  enabled: boolean;
+  environment?: string;
+  target_type?: string;
+  target_config?: string;
+  requires_approval?: boolean;
+  strategy?: string;
+  image?: string;
+}
+
 export interface GqlCreateWorkflowInput {
   name: string;
   description?: string;
@@ -153,6 +173,7 @@ export interface GqlCreateWorkflowInput {
       url: string;
       ref?: string;
     };
+    cd?: GqlWorkflowCDInput;
   };
   triggers: GqlWorkflowTriggerInput[];
   is_active?: boolean;
@@ -163,57 +184,12 @@ export interface GraphQLResponse<TData> {
   data: TData;
 }
 
-export function getAuthToken(): string | null {
-  if (typeof window === "undefined") {
-    return null;
-  }
 
-  return window.localStorage.getItem("linkara_token");
-}
-export async function fetchUserByEmail(
-  token: string | null,
-  email: string,
-): Promise<{ userByEmail: GqlUser | null }> {
-  return requestGraphQL(
-    `
-    query UserByEmail($email: String!) {
-      userByEmail(email: $email) {
-        id email name avatarUrl
-      }
-    }
-  `,
-    { email },
-    token,
-  );
-}
-
-export function setAuthToken(token: string): void {
-  if (typeof window === "undefined") {
-    return;
-  }
-
-  window.localStorage.setItem("linkara_token", token);
-  document.cookie = `linkara_token=${encodeURIComponent(token)}; path=/; max-age=86400; samesite=lax`;
-}
-
-export function clearAuthToken(): void {
-  if (typeof window === "undefined") {
-    return;
-  }
-
-  window.localStorage.removeItem("linkara_token");
-  document.cookie = "linkara_token=; path=/; max-age=0; samesite=lax";
-}
-
-export function createGraphQLClient(token?: string | null) {
+export function createGraphQLClient(csrfToken: string | null = null) {
   const client = new GraphQLClient(GRAPHQL_URL, {
     credentials: "include",
+    headers: csrfToken ? { "x-csrf-token": csrfToken } : {},
   });
-
-  const authToken = token ?? getAuthToken();
-  if (authToken) {
-    client.setHeader("Authorization", `Bearer ${authToken}`);
-  }
 
   return client;
 }
@@ -221,9 +197,29 @@ export function createGraphQLClient(token?: string | null) {
 export async function requestGraphQL<TData, TVariables extends GraphQLVariables = GraphQLVariables>(
   query: string,
   variables?: TVariables,
-  token?: string | null,
 ): Promise<TData> {
-  const client = createGraphQLClient(token);
+  try {
+    return await performGraphQL<TData, TVariables>(query, variables);
+  } catch (error) {
+    if (error instanceof ClientError && error.response.status === 403) {
+      resetCsrfToken();
+      return performGraphQL<TData, TVariables>(query, variables);
+    }
+    if (!isAuthenticationError(error)) throw error;
+    try {
+      await refreshCookieSession();
+    } catch {
+      throw error;
+    }
+    return performGraphQL<TData, TVariables>(query, variables);
+  }
+}
+
+async function performGraphQL<TData, TVariables extends GraphQLVariables>(
+  query: string,
+  variables?: TVariables,
+): Promise<TData> {
+  const client = createGraphQLClient(await getCsrfToken());
   if (variables === undefined) {
     return (client.request as (document: string) => Promise<TData>)(query);
   }
@@ -231,7 +227,59 @@ export async function requestGraphQL<TData, TVariables extends GraphQLVariables 
   return (client.request as (document: string, variables: TVariables) => Promise<TData>)(query, variables);
 }
 
-export async function fetchMe(token?: string | null): Promise<{ me: GqlUser | null }> {
+let csrfTokenCache: string | null | undefined;
+let csrfTokenPromise: Promise<string | null> | null = null;
+
+async function getCsrfToken(): Promise<string | null> {
+  if (csrfTokenCache !== undefined) return csrfTokenCache;
+  if (!csrfTokenPromise) {
+    csrfTokenPromise = (async () => {
+      const baseUrl = GRAPHQL_URL.startsWith("http")
+        ? GRAPHQL_URL
+        : typeof window !== "undefined" ? window.location.origin : "http://localhost:3000";
+      const response = await fetch(new URL("/auth/csrf", baseUrl), {
+        credentials: "include",
+        cache: "no-store",
+      });
+      if (!response.ok) throw new Error("Unable to get a CSRF token");
+      const payload = await response.json() as { csrfToken: string | null };
+      csrfTokenCache = payload.csrfToken;
+      return csrfTokenCache;
+    })().finally(() => {
+      csrfTokenPromise = null;
+    });
+  }
+  return csrfTokenPromise;
+}
+
+function resetCsrfToken(): void {
+  csrfTokenCache = undefined;
+  csrfTokenPromise = null;
+}
+
+function isAuthenticationError(error: unknown): error is ClientError {
+  return error instanceof ClientError && Boolean(
+    error.response.errors?.some((item) => /authentication required|invalid or expired access token/i.test(item.message)),
+  );
+}
+
+let refreshPromise: Promise<void> | null = null;
+
+function refreshCookieSession(): Promise<void> {
+  if (!refreshPromise) {
+    resetCsrfToken();
+    refreshPromise = performGraphQL<{ refreshSession: boolean }, GraphQLVariables>(
+      `mutation RefreshSession { refreshSession }`,
+    ).then(({ refreshSession }) => {
+      if (!refreshSession) throw new Error("Session refresh failed");
+    }).finally(() => {
+      refreshPromise = null;
+    });
+  }
+  return refreshPromise;
+}
+
+export async function fetchMe(): Promise<{ me: GqlUser | null }> {
   return requestGraphQL<{ me: GqlUser | null }>(`
     query Me {
       me {
@@ -242,17 +290,16 @@ export async function fetchMe(token?: string | null): Promise<{ me: GqlUser | nu
         createdAt
       }
     }
-  `, undefined, token);
+  `, undefined);
 }
 
 export async function loginRequest(input: {
   email: string;
   password: string;
-}): Promise<{ login: AuthToken }> {
-  return requestGraphQL<{ login: AuthToken }>(`
+}): Promise<{ login: AuthResponse }> {
+  const response = await requestGraphQL<{ login: AuthResponse }>(`
     mutation Login($email: String!, $password: String!) {
       login(email: $email, password: $password) {
-        token
         user {
           id
           email
@@ -263,17 +310,18 @@ export async function loginRequest(input: {
       }
     }
   `, input);
+  resetCsrfToken();
+  return response;
 }
 
 export async function signupRequest(input: {
   email: string;
   password: string;
   name?: string;
-}): Promise<{ register: AuthToken }> {
-  return requestGraphQL<{ register: AuthToken }>(`
+}): Promise<{ register: AuthResponse }> {
+  const response = await requestGraphQL<{ register: AuthResponse }>(`
     mutation Register($email: String!, $password: String!, $name: String) {
       register(email: $email, password: $password, name: $name) {
-        token
         user {
           id
           email
@@ -284,9 +332,40 @@ export async function signupRequest(input: {
       }
     }
   `, input);
+  resetCsrfToken();
+  return response;
 }
 
-export async function fetchOrganizations(token?: string | null): Promise<{ organizations: GqlOrganization[] }> {
+export async function logoutRequest(): Promise<{ logout: boolean }> {
+  try {
+    return await requestGraphQL<{ logout: boolean }>(`mutation Logout { logout }`);
+  } finally {
+    resetCsrfToken();
+  }
+}
+
+export async function refreshSessionRequest(): Promise<void> {
+  const result = await requestGraphQL<{ refreshSession: boolean }>(
+    `mutation RefreshSession { refreshSession }`,
+  );
+  if (!result.refreshSession) throw new Error("Session refresh failed");
+}
+
+export async function changePasswordRequest(
+  currentPassword: string,
+  newPassword: string,
+): Promise<{ changePassword: boolean }> {
+  const response = await requestGraphQL<{ changePassword: boolean }>(
+    `mutation ChangePassword($currentPassword: String!, $newPassword: String!) {
+      changePassword(currentPassword: $currentPassword, newPassword: $newPassword)
+    }`,
+    { currentPassword, newPassword },
+  );
+  if (response.changePassword) resetCsrfToken();
+  return response;
+}
+
+export async function fetchOrganizations(): Promise<{ organizations: GqlOrganization[] }> {
   return requestGraphQL<{ organizations: GqlOrganization[] }>(`
     query Organizations {
       organizations {
@@ -313,10 +392,10 @@ export async function fetchOrganizations(token?: string | null): Promise<{ organ
         }
       }
     }
-  `, undefined, token);
+  `, undefined);
 }
 
-export async function fetchOrganization(token: string | null | undefined, id: string): Promise<{ organization: GqlOrganization | null }> {
+export async function fetchOrganization(id: string): Promise<{ organization: GqlOrganization | null }> {
   return requestGraphQL<{ organization: GqlOrganization | null }>(`
     query Organization($id: ID!) {
       organization(id: $id) {
@@ -343,11 +422,10 @@ export async function fetchOrganization(token: string | null | undefined, id: st
         }
       }
     }
-  `, { id }, token);
+  `, { id });
 }
 
 export async function createOrganization(
-  token: string | null | undefined,
   input: GqlCreateOrganizationInput,
 ): Promise<{ createOrganization: GqlOrganization }> {
   return requestGraphQL<{ createOrganization: GqlOrganization }>(`
@@ -376,11 +454,10 @@ export async function createOrganization(
         }
       }
     }
-  `, { input }, token);
+  `, { input });
 }
 
 export async function addOrganizationMember(
-  token: string | null | undefined,
   input: {
     organizationId: string;
     userId: string;
@@ -404,11 +481,10 @@ export async function addOrganizationMember(
         }
       }
     }
-  `, { input }, token);
+  `, { input });
 }
 
 export async function updateOrganizationMemberRole(
-  token: string | null | undefined,
   input: {
     organizationId: string;
     userId: string;
@@ -432,11 +508,10 @@ export async function updateOrganizationMemberRole(
         }
       }
     }
-  `, { input }, token);
+  `, { input });
 }
 
 export async function removeOrganizationMember(
-  token: string | null | undefined,
   organizationId: string,
   userId: string,
 ): Promise<{ removeMember: boolean }> {
@@ -444,11 +519,10 @@ export async function removeOrganizationMember(
     mutation RemoveMember($organizationId: ID!, $userId: ID!) {
       removeMember(organizationId: $organizationId, userId: $userId)
     }
-  `, { organizationId, userId }, token);
+  `, { organizationId, userId });
 }
 
 export async function fetchWorkflows(
-  token: string | null | undefined,
   orgId: string,
   activeOnly = false,
   limit = 25,
@@ -479,6 +553,15 @@ export async function fetchWorkflows(
                 run
               }
             }
+            cd {
+              enabled
+              environment
+              target_type
+              target_config
+              requires_approval
+              strategy
+              image
+            }
           }
           triggers {
             type
@@ -491,11 +574,10 @@ export async function fetchWorkflows(
         }
       }
     }
-  `, { orgId, activeOnly, limit, offset }, token);
+  `, { orgId, activeOnly, limit, offset });
 }
 
 export async function createWorkflow(
-  token: string | null | undefined,
   orgId: string,
   input: GqlCreateWorkflowInput,
 ): Promise<{ createWorkflow: GqlWorkflow }> {
@@ -522,6 +604,15 @@ export async function createWorkflow(
               run
             }
           }
+          cd {
+            enabled
+            environment
+            target_type
+            target_config
+            requires_approval
+            strategy
+            image
+          }
         }
         triggers {
           type
@@ -533,10 +624,10 @@ export async function createWorkflow(
         updated_at
       }
     }
-  `, { orgId, input }, token);
+  `, { orgId, input });
 }
 
-export async function fetchWorkflow(token: string | null | undefined, id: string): Promise<{ workflow: GqlWorkflow | null }> {
+export async function fetchWorkflow(id: string): Promise<{ workflow: GqlWorkflow | null }> {
   return requestGraphQL<{ workflow: GqlWorkflow | null }>(`
     query Workflow($id: ID!) {
       workflow(id: $id) {
@@ -560,6 +651,15 @@ export async function fetchWorkflow(token: string | null | undefined, id: string
               run
             }
           }
+          cd {
+            enabled
+            environment
+            target_type
+            target_config
+            requires_approval
+            strategy
+            image
+          }
         }
         triggers {
           type
@@ -571,11 +671,10 @@ export async function fetchWorkflow(token: string | null | undefined, id: string
         updated_at
       }
     }
-  `, { id }, token);
+  `, { id });
 }
 
 export async function fetchPipelineRuns(
-  token: string | null | undefined,
   orgId: string,
   workflowId?: string,
   limit = 25,
@@ -613,10 +712,10 @@ export async function fetchPipelineRuns(
         }
       }
     }
-  `, { orgId, workflowId, limit, offset }, token);
+  `, { orgId, workflowId, limit, offset });
 }
 
-export async function fetchPipelineRun(token: string | null | undefined, id: string): Promise<{ pipelineRun: GqlPipelineRunResponse | null }> {
+export async function fetchPipelineRun(id: string): Promise<{ pipelineRun: GqlPipelineRunResponse | null }> {
   return requestGraphQL<{ pipelineRun: GqlPipelineRunResponse | null }>(`
     query PipelineRun($id: ID!) {
       pipelineRun(id: $id) {
@@ -646,11 +745,10 @@ export async function fetchPipelineRun(token: string | null | undefined, id: str
         }
       }
     }
-  `, { id }, token);
+  `, { id });
 }
 
 export async function fetchJobsByPipelineRun(
-  token: string | null | undefined,
   pipelineRunId: string,
 ): Promise<{ jobsByPipelineRun: GqlJob[] }> {
   return requestGraphQL<{ jobsByPipelineRun: GqlJob[] }>(`
@@ -670,7 +768,7 @@ export async function fetchJobsByPipelineRun(
         created_at
       }
     }
-  `, { pipelineRunId }, token);
+  `, { pipelineRunId });
 }
 
 export interface GqlTriggerPipelineRunInput {
@@ -694,7 +792,6 @@ export interface GqlTriggerPipelineRunInput {
 }
 
 export async function triggerPipelineRun(
-  token: string | null | undefined,
   orgId: string,
   input: GqlTriggerPipelineRunInput,
 ): Promise<{ triggerPipelineRun: GqlPipelineRunResponse }> {
@@ -727,11 +824,10 @@ export async function triggerPipelineRun(
         }
       }
     }
-  `, { orgId, input }, token);
+  `, { orgId, input });
 }
 
 export async function updateWorkflow(
-  token: string | null | undefined,
   workflowId: string,
   orgId: string,
   input: Partial<GqlCreateWorkflowInput>,
@@ -744,15 +840,17 @@ export async function updateWorkflow(
         name
         description
         definition {
+          repository { url ref }
           jobs {
             id
             name
             image
             depends_on
-            steps {
-              run
-            }
+            retry_count
+            timeout
+            steps { run }
           }
+          cd { enabled environment target_type target_config requires_approval strategy image }
         }
         triggers {
           type
@@ -764,11 +862,10 @@ export async function updateWorkflow(
         updated_at
       }
     }
-  `, { id: workflowId, orgId, input }, token);
+  `, { id: workflowId, orgId, input });
 }
 
 export async function deleteWorkflow(
-  token: string | null | undefined,
   workflowId: string,
   orgId: string,
   hardDelete = false,
@@ -777,11 +874,10 @@ export async function deleteWorkflow(
     mutation DeleteWorkflow($id: ID!, $orgId: ID!, $hardDelete: Boolean) {
       deleteWorkflow(id: $id, orgId: $orgId, hardDelete: $hardDelete)
     }
-  `, { id: workflowId, orgId, hardDelete }, token);
+  `, { id: workflowId, orgId, hardDelete });
 }
 
 export async function restoreWorkflow(
-  token: string | null | undefined,
   workflowId: string,
   orgId: string,
 ): Promise<{ restoreWorkflow: GqlWorkflow }> {
@@ -793,15 +889,17 @@ export async function restoreWorkflow(
         name
         description
         definition {
+          repository { url ref }
           jobs {
             id
             name
             image
             depends_on
-            steps {
-              run
-            }
+            retry_count
+            timeout
+            steps { run }
           }
+          cd { enabled environment target_type target_config requires_approval strategy image }
         }
         triggers {
           type
@@ -813,7 +911,7 @@ export async function restoreWorkflow(
         updated_at
       }
     }
-  `, { id: workflowId, orgId }, token);
+  `, { id: workflowId, orgId });
 }
 
 export function isGraphQLError(error: unknown): error is ClientError {
@@ -830,7 +928,6 @@ export interface GqlJobLog {
   message: string;
 }
 export async function fetchJobLogs(
-  token: string | null,
   jobId: string,
 ): Promise<{ jobLogs: GqlJobLog[] }> {
   return requestGraphQL<{ jobLogs: GqlJobLog[] }>(
@@ -845,8 +942,7 @@ export async function fetchJobLogs(
       }
     }
   `,
-    { jobId },
-    token,
+    { jobId }
   );
 }
 
@@ -903,7 +999,6 @@ export interface GqlJobArtifact {
 }
 
 export async function fetchJobArtifacts(
-  token: string | null,
   jobId: string,
 ): Promise<{ jobArtifacts: GqlJobArtifact[] }> {
   return requestGraphQL<{ jobArtifacts: GqlJobArtifact[] }>(
@@ -918,8 +1013,7 @@ export async function fetchJobArtifacts(
       }
     }
   `,
-    { jobId },
-    token,
+    { jobId }
   );
 }
 
@@ -938,7 +1032,6 @@ export interface GqlWebhook {
 }
 
 export async function fetchWebhooks(
-  token: string | null,
   orgId: string,
 ): Promise<{ webhooks: { data: GqlWebhook[]; total: number } }> {
   return requestGraphQL(
@@ -950,13 +1043,11 @@ export async function fetchWebhooks(
       }
     }
   `,
-    { orgId },
-    token,
+    { orgId }
   );
 }
 
 export async function createWebhook(
-  token: string | null,
   input: { org_id: string; workflow_id: string; provider: GqlWebhookProvider; events: string[] },
 ): Promise<{ createWebhook: GqlWebhook }> {
   return requestGraphQL(
@@ -967,19 +1058,16 @@ export async function createWebhook(
       }
     }
   `,
-    { input },
-    token,
+    { input }
   );
 }
 
 export async function deleteWebhook(
-  token: string | null,
   id: string,
 ): Promise<{ deleteWebhook: boolean }> {
   return requestGraphQL(
     `mutation DeleteWebhook($id: ID!) { deleteWebhook(id: $id) }`,
-    { id },
-    token,
+    { id }
   );
 }
 
@@ -997,7 +1085,6 @@ export interface GqlNotificationPreference {
 }
 
 export async function fetchNotificationPreferences(
-  token: string | null,
   orgId: string,
 ): Promise<{ notificationPreferences: GqlNotificationPreference | null }> {
   return requestGraphQL(
@@ -1009,13 +1096,11 @@ export async function fetchNotificationPreferences(
       }
     }
   `,
-    { orgId },
-    token,
+    { orgId }
   );
 }
 
 export async function setNotificationPreferences(
-  token: string | null,
   orgId: string,
   preferences: {
     emailOnSuccess: boolean;
@@ -1034,13 +1119,11 @@ export async function setNotificationPreferences(
       }
     }
   `,
-    { orgId, preferences },
-    token,
+    { orgId, preferences }
   );
 }
 
 export async function sendTestNotification(
-  token: string | null,
   orgId: string,
   type: "email" | "slack" | "teams",
 ): Promise<{ sendTestNotification: boolean }> {
@@ -1050,8 +1133,7 @@ export async function sendTestNotification(
       sendTestNotification(orgId: $orgId, type: $type)
     }
   `,
-    { orgId, type },
-    token,
+    { orgId, type }
   );
 }
 export interface GqlSecret {
@@ -1064,7 +1146,6 @@ export interface GqlSecret {
 }
 
 export async function fetchSecrets(
-  token: string | null,
   orgId: string,
 ): Promise<{ secrets: GqlSecret[] }> {
   return requestGraphQL(
@@ -1075,13 +1156,11 @@ export async function fetchSecrets(
       }
     }
   `,
-    { orgId },
-    token,
+    { orgId }
   );
 }
 
 export async function createSecret(
-  token: string | null,
   orgId: string,
   input: { name: string; value: string },
 ): Promise<{ createSecret: GqlSecret }> {
@@ -1093,13 +1172,11 @@ export async function createSecret(
       }
     }
   `,
-    { orgId, input },
-    token,
+    { orgId, input }
   );
 }
 
 export async function updateSecret(
-  token: string | null,
   orgId: string,
   secretId: string,
   value: string,
@@ -1112,13 +1189,11 @@ export async function updateSecret(
       }
     }
   `,
-    { orgId, secretId, input: { value } },
-    token,
+    { orgId, secretId, input: { value } }
   );
 }
 
 export async function deleteSecret(
-  token: string | null,
   orgId: string,
   secretId: string,
 ): Promise<{ deleteSecret: { success: boolean; message: string } }> {
@@ -1128,8 +1203,7 @@ export async function deleteSecret(
       deleteSecret(orgId: $orgId, secretId: $secretId) { success message }
     }
   `,
-    { orgId, secretId },
-    token,
+    { orgId, secretId }
   );
 }
 export interface GqlOrgInvite {
@@ -1143,33 +1217,28 @@ export interface GqlOrgInvite {
 }
 
 export async function inviteMember(
-  token: string | null,
   input: { organizationId: string; email: string; role: string },
 ): Promise<{ inviteMember: GqlOrgInvite }> {
   return requestGraphQL(
     `mutation InviteMember($input: InviteMemberInput!) {
       inviteMember(input: $input) { id email role status expires_at created_at }
     }`,
-    { input },
-    token,
+    { input }
   );
 }
 
 export async function fetchPendingInvites(
-  token: string | null,
   organizationId: string,
 ): Promise<{ pendingInvites: GqlOrgInvite[] }> {
   return requestGraphQL(
     `query PendingInvites($organizationId: ID!) {
       pendingInvites(organizationId: $organizationId) { id email role status expires_at created_at }
     }`,
-    { organizationId },
-    token,
+    { organizationId }
   );
 }
 
 export async function revokeInvite(
-  token: string | null,
   organizationId: string,
   inviteId: string,
 ): Promise<{ revokeInvite: boolean }> {
@@ -1177,20 +1246,17 @@ export async function revokeInvite(
     `mutation RevokeInvite($organizationId: ID!, $inviteId: ID!) {
       revokeInvite(organizationId: $organizationId, inviteId: $inviteId)
     }`,
-    { organizationId, inviteId },
-    token,
+    { organizationId, inviteId }
   );
 }
 
 export async function acceptInvite(
-  token: string | null,
   inviteToken: string,
 ): Promise<{ acceptInvite: { id: string; organization_id: string } }> {
   return requestGraphQL(
     `mutation AcceptInvite($token: String!) {
       acceptInvite(token: $token) { id organization_id }
     }`,
-    { token: inviteToken },
-    token,
+    { token: inviteToken }
   );
 }

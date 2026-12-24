@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/linkara-logo.png" alt="Linkara logo" width="120" height="120">
+  <img src="assets/linkara-logo.svg" alt="Linkara logo" width="120" height="120">
 </p>
 
 <h1 align="center">Linkara</h1>
@@ -9,9 +9,9 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/backend-Node.js%20%2F%20TypeScript-33ffa3?style=flat-square&labelColor=0a100f">
-  <img src="https://img.shields.io/badge/frontend-Next.js%2016-33ffa3?style=flat-square&labelColor=0a100f">
-  <img src="https://img.shields.io/badge/license-MIT-33ffa3?style=flat-square&labelColor=0a100f">
+  <img src="https://img.shields.io/badge/backend-Node.js%20%2F%20TypeScript-FF7A00?style=flat-square&labelColor=121212">
+  <img src="https://img.shields.io/badge/frontend-Next.js%2016-FF7A00?style=flat-square&labelColor=121212">
+  <img src="https://img.shields.io/badge/license-MIT-FF7A00?style=flat-square&labelColor=121212">
 </p>
 
 ---
@@ -221,13 +221,16 @@ Full reference lives in `backend/.env.example`. Summary:
 
 ### Backend (commonly configured)
 
+Access cookies expire after 15 minutes. Refresh cookies rotate on use and expire after 30 days; sessions have a 90-day maximum lifetime.
+Credentialed GraphQL mutations require an allowed `Origin` and the `X-CSRF-Token` header. The frontend obtains this session-bound token from `/auth/csrf` and keeps it in memory.
+
 | Variable | Description |
 | --- | --- |
 | `DATABASE_HOST`, `DATABASE_PORT`, `DATABASE_NAME`, `DATABASE_USER`, `DATABASE_PASSWORD` | PostgreSQL connection details. |
 | `REDIS_HOST`, `REDIS_PORT`, `REDIS_PASSWORD`, `REDIS_DB` | Redis connection details, used by the job queue. |
 | `PORT` | Port the API server listens on (default `4000`). |
 | `API_BASE_URL`, `APP_BASE_URL` | Used to build links in emails/notifications. |
-| `JWT_EXPIRATION` | Token lifetime, e.g. `24h`. |
+| `CORS_ORIGIN` | Comma-separated exact frontend origins allowed to make credentialed requests (for example `http://localhost:3000`). Required in production. |
 | `EMAIL_FROM`, `EMAIL_SERVICE`, `EMAIL_USER`, `EMAIL_PASSWORD` | Outbound email notification settings. |
 | `DOCKER_HOST` | Docker socket/endpoint used to run job containers. Natively: leave as `unix:///var/run/docker.sock` (or unset) to use your local Docker daemon. Under Docker Compose: set to `http://docker-dind:2375` (already set in `docker-compose.yml`) — use `http://`, not `tcp://`, since dockerode's underlying client only recognizes `http`/`https`. |
 | `JOB_EXECUTION_CONCURRENCY`, `LOG_PROCESSING_CONCURRENCY`, `QUEUE_DEFAULT_ATTEMPTS`, `QUEUE_DEFAULT_BACKOFF_MS` | Queue and worker tuning. |

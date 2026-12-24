@@ -20,13 +20,11 @@ const LEVEL_COLOR: Record<string, string> = {
 export function JobLogsDialog({
     jobId,
     jobName,
-    token,
     isRunning,
     trigger,
 }: {
     jobId: string;
     jobName: string;
-    token: string | null;
     isRunning: boolean;
     trigger: React.ReactNode;
 }) {
@@ -42,6 +40,27 @@ export function JobLogsDialog({
         setError(null);
         setLogs([]);
 
+        async function load() {
+            setLoading(true);
+            setError(null);
+            try {
+                const res = await fetchJobLogs(jobId);
+                if (!cancelled) setLogs(res.jobLogs);
+            }
+            catch (err) {
+                if (!cancelled) {
+                    setError(err instanceof Error ? err.message : "Failed to load logs");
+                    console.error("[job-logs] fetch failed:", err);
+                }
+            } finally {
+                if (!cancelled) setLoading(false);
+            }
+        }
+
+        void load();
+        if (isRunning) {
+            intervalId = setInterval(() => void load(), 3000);
+        }
         void streamJobLogs(token, jobId, controller.signal, (log) => {
             setLogs((current) => {
                 if (current.some((item) => item.id === log.id)) return current;
@@ -61,6 +80,7 @@ export function JobLogsDialog({
         return () => {
             controller.abort();
         };
+    }, [open, jobId, isRunning]);
     }, [open, jobId, token]);
 
     return (

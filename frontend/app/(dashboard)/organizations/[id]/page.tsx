@@ -42,7 +42,7 @@ const roleOptions: AddMemberValues["role"][] = ["OWNER", "ADMIN", "EDITOR", "VIE
 
 export default function OrganizationDetailPage() {
   const params = useParams<{ id: string }>();
-  const { token, loading } = useApp();
+  const { loading } = useApp();
   const [organization, setOrganization] = useState<GqlOrganization | null>(null);
   const [memberActionOpen, setMemberActionOpen] = useState(false);
 
@@ -62,7 +62,7 @@ export default function OrganizationDetailPage() {
     let cancelled = false;
 
     async function loadOrganization() {
-      const response = await fetchOrganization(token, params.id);
+      const response = await fetchOrganization(params.id);
       if (!cancelled) {
         setOrganization(response.organization);
       }
@@ -73,21 +73,21 @@ export default function OrganizationDetailPage() {
     return () => {
       cancelled = true;
     };
-  }, [loading, params.id, token]);
+  }, [loading, params.id]);
 
   if (!params.id) {
     notFound();
   }
 
   async function refreshOrganization() {
-    const response = await fetchOrganization(token, params.id);
+    const response = await fetchOrganization(params.id);
     setOrganization(response.organization);
   }
 
 
   async function onInviteMember(values: AddMemberValues) {
     try {
-      await inviteMember(token, {
+      await inviteMember({
         organizationId: params.id,
         email: values.email,
         role: values.role,
@@ -108,7 +108,7 @@ export default function OrganizationDetailPage() {
   const [pendingInvites, setPendingInvites] = useState<GqlOrgInvite[]>([]);
 
   async function loadPendingInvites() {
-    const res = await fetchPendingInvites(token, params.id);
+    const res = await fetchPendingInvites(params.id);
     setPendingInvites(res.pendingInvites);
   }
 
@@ -117,19 +117,19 @@ export default function OrganizationDetailPage() {
       return;
     }
 
-    void fetchPendingInvites(token, params.id).then((res) => {
+    void fetchPendingInvites(params.id).then((res) => {
       setPendingInvites(res.pendingInvites);
     });
-  }, [loading, params.id, token]);
+  }, [loading, params.id]);
 
   async function handleRevoke(inviteId: string) {
-    await revokeInvite(token, params.id, inviteId);
+    await revokeInvite(params.id, inviteId);
     await loadPendingInvites();
   }
 
   async function onUpdateRole(userId: string, role: AddMemberValues["role"]) {
     try {
-      await updateOrganizationMemberRole(token, {
+      await updateOrganizationMemberRole({
         organizationId: params.id,
         userId,
         role,
@@ -144,7 +144,7 @@ export default function OrganizationDetailPage() {
 
   async function onRemoveMember(userId: string) {
     try {
-      await removeOrganizationMember(token, params.id, userId);
+      await removeOrganizationMember(params.id, userId);
       await refreshOrganization();
       toast({ title: "Member removed", description: "The member has been removed from the organization." });
     } catch (error) {
@@ -176,9 +176,9 @@ export default function OrganizationDetailPage() {
 
   return (
     <div className="space-y-6">
-      <section className="flex flex-col gap-4 rounded-[1.5rem] border border-ink-700 bg-ink-900 p-6 shadow-glow lg:flex-row lg:items-start lg:justify-between">
+      <section className="flex flex-col gap-4 rounded-lg border border-ink-700 bg-ink-900 p-6 shadow-[0_0_0_1px_rgba(255,122,0,0.25),0_12px_48px_rgba(51,24,0,0.35)] lg:flex-row lg:items-start lg:justify-between">
         <div className="space-y-2">
-          <Badge className="border-mint-500/30 bg-mint-500/10 text-mint-400">Organization detail</Badge>
+          <Badge className="border-primary/30 bg-primary/10 text-primary">Organization detail</Badge>
           <h1 className="text-3xl font-semibold tracking-tight text-ink-100">{organization.name}</h1>
           <p className="max-w-3xl text-sm text-ink-500">{organization.description ?? "No description provided."}</p>
           <div className="flex flex-wrap gap-2 pt-2 text-xs text-ink-500">
@@ -231,7 +231,7 @@ export default function OrganizationDetailPage() {
                         <FormControl>
                           <select
                             {...field}
-                            className="flex h-10 w-full rounded-md border border-ink-700 bg-ink-800 px-3 py-2 text-sm text-ink-100 shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-mint-400/40 focus-visible:ring-offset-2 focus-visible:ring-offset-ink-950"
+                            className="flex h-10 w-full rounded-md border border-ink-700 bg-ink-800 px-3 py-2 text-sm text-ink-100 shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-2 focus-visible:ring-offset-ink-950"
                           >
                             {roleOptions.map((role) => (
                               <option key={role} value={role}>
@@ -305,7 +305,7 @@ export default function OrganizationDetailPage() {
           <CardDescription>Choose how you&apos;re notified about pipeline runs in this organization.</CardDescription>
         </CardHeader>
         <CardContent>
-          <NotificationSettingsPanel token={token} orgId={params.id} />
+          <NotificationSettingsPanel orgId={params.id} />
         </CardContent>
       </Card>
       <Card className="border-ink-700 bg-ink-900/90">
@@ -314,7 +314,7 @@ export default function OrganizationDetailPage() {
           <CardDescription>CI secrets available to this organization&apos;s jobs.</CardDescription>
         </CardHeader>
         <CardContent>
-          <SecretsPanel token={token} orgId={params.id} />
+          <SecretsPanel orgId={params.id} />
         </CardContent>
       </Card>
       <Card className="border-ink-700 bg-ink-900/90">

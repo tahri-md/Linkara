@@ -226,6 +226,7 @@ export const workflowResolvers: any = {
       if (Array.isArray(p.jobs)) return p.jobs;
       return Object.values(p.jobs || {});
     },
+    cd: (p: any) => p?.cd ? { ...p.cd, target_config: p.cd.target_config == null ? null : typeof p.cd.target_config === 'string' ? p.cd.target_config : JSON.stringify(p.cd.target_config) } : null,
   },
   WorkflowTrigger: {
     config: (p: any) => (p.config ? JSON.stringify(p.config) : null),

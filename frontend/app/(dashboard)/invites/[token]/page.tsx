@@ -10,14 +10,14 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 export default function AcceptInvitePage() {
   const params = useParams<{ token: string }>();
   const router = useRouter();
-  const { token: authToken, loading: authLoading } = useApp();
+  const { loading: authLoading, isAuthenticated } = useApp();
   const [status, setStatus] = useState<"idle" | "loading" | "error" | "done">("idle");
   const [error, setError] = useState<string | null>(null);
 
   async function handleAccept() {
     setStatus("loading");
     try {
-      const res = await acceptInvite(authToken, params.token);
+      const res = await acceptInvite(params.token);
       setStatus("done");
       setTimeout(() => router.push(`/organizations/${res.acceptInvite.organization_id}`), 1500);
     } catch (err) {
@@ -28,7 +28,7 @@ export default function AcceptInvitePage() {
 
   if (authLoading) return null;
 
-  if (!authToken) {
+  if (!isAuthenticated) {
     return (
       <Card className="mx-auto mt-20 max-w-md border-ink-700 bg-ink-900/90">
         <CardHeader>

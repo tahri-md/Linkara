@@ -19,12 +19,23 @@ export interface WorkflowJobDefinition {
   steps: WorkflowStep[];
 }
 
+export interface WorkflowCDConfig {
+  enabled: boolean;
+  environment?: string;
+  target_type?: 'aws' | 'heroku' | 'kubernetes' | 'ssh' | 'custom';
+  target_config?: Record<string, unknown>;
+  requires_approval?: boolean;
+  strategy?: 'rolling' | 'canary' | 'blue-green';
+  image?: string;
+}
+
 export interface WorkflowDefinition {
   jobs: Record<string, WorkflowJobDefinition>;
-    repository: {
+  repository: {
     url: string;      // e.g. https://github.com/org/repo.git
     ref?: string;     // default branch/tag, e.g. "main"
   };
+  cd?: WorkflowCDConfig;
 }
 
 // ─── Triggers ────────────────────────────────────────────────────────────────

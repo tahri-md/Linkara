@@ -7,9 +7,12 @@ import { testConnection } from './db/connection.js';
 import { initializeQueueInfrastructure, closeQueueInfrastructure } from './queue/queues.js';
 import { testRedisConnection, closeRedisConnection } from './queue/redis.js';
 import { createJobExecutionWorker } from './queue/worker.js';
+import { createDeploymentWorker } from './queue/deploymentWorker.js';
 import type { Worker } from 'bullmq';
 import cors from 'cors';
 import { WebhooksService } from './services/WebhooksService.js';
+import { csrfProtection, createCsrfToken, getAllowedOrigins } from './auth/csrf.js';
+import { AuthService } from './services/AuthService.js';
 import { logStreamService } from './services/LogStreamService.js';
 import { userCanAccessJob } from './graphql/resolvers/job.js';
 const PORT = process.env.PORT || 4000;
@@ -24,14 +27,17 @@ for (const key of REQUIRED_ENV) {
 }
 
 let jobWorker: Worker | null = null;
+let deploymentWorker: Worker | null = null;
 
 async function startServer() {
   const app = express();
+  const allowedOrigins = getAllowedOrigins();
 
   await initializeQueueInfrastructure();
 
-  // Start the job execution worker
+  // Start workers
   jobWorker = createJobExecutionWorker();
+  deploymentWorker = createDeploymentWorker();
 
   app.use(express.json({
     verify: (req: any, _res, buf) => {
@@ -39,13 +45,28 @@ async function startServer() {
     },
   }));
   app.use(cors({
-  origin: true,
-  credentials: true,
-  methods: ['GET', 'POST', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization', 'apollo-require-preflight', 'x-apollo-operation-name'],
-}));
+    origin: (origin, callback) => {
+      if (!origin) return callback(null, false);
+      callback(null, allowedOrigins.has(origin) ? origin : false);
+    },
+    credentials: true,
+    methods: ['GET', 'POST', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'apollo-require-preflight', 'x-apollo-operation-name', 'x-csrf-token'],
+  }));
   app.use(authMiddleware());
 
+  app.get('/auth/csrf', async (req: any, res, next) => {
+    const origin = req.get('origin');
+    if (origin && !allowedOrigins.has(origin)) {
+      res.status(403).json({ error: 'Origin is not allowed' });
+      return;
+    }
+    try {
+      const sessionId = req.sessionId ?? await AuthService.getSessionIdForRefreshCookie(req);
+      res.setHeader('Cache-Control', 'no-store');
+      res.json({ csrfToken: sessionId ? createCsrfToken(sessionId) : null });
+    } catch (error) {
+      next(error);
   app.get('/jobs/:jobId/logs/stream', async (req, res) => {
     const userId = (req as any).userId as string | undefined;
     if (!userId) {
@@ -93,7 +114,7 @@ async function startServer() {
   const apolloServer = createApolloServer(typeDefs, resolvers);
   await apolloServer.start();
 
-  app.use('/graphql', createApolloMiddleware(apolloServer));
+  app.use('/graphql', csrfProtection(allowedOrigins), createApolloMiddleware(apolloServer));
 
   app.get('/health', (req, res) => {
     res.json({ status: 'ok' });

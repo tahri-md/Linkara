@@ -300,6 +300,28 @@ export class SecretsService {
 
     return secrets;
   }
+
+  async getSecretsMap(orgId: string, names?: string[]): Promise<Record<string, string>> {
+    const result = await query(
+      `SELECT id, name, encrypted_value FROM secrets WHERE org_id = $1`,
+      [orgId],
+    );
+    const wanted = names && names.length > 0 ? new Set(names) : null;
+    const secrets: Record<string, string> = {};
+    const key = this.getEncryptionKey();
+    for (const row of result.rows) {
+      if (wanted && !wanted.has(row.name)) continue;
+      secrets[row.name] = decryptSecret(row.encrypted_value, key);
+      await query(`UPDATE secrets SET accessed_at = NOW() WHERE id = $1`, [row.id]);
+      await this.logAudit(orgId, null, "secret.accessed", row.id, { name: row.name });
+    }
+    if (wanted) {
+      for (const name of wanted) {
+        if (!(name in secrets)) throw new Error(`Secret not found: ${name}`);
+      }
+    }
+    return secrets;
+  }
   async rotateSecret(
     orgId: string,
     secretId: string,

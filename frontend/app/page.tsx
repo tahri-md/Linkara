@@ -3,6 +3,6 @@ import { redirect } from "next/navigation";
 
 export default async function HomePage() {
   const cookieStore = await cookies();
-  const token = cookieStore.get("linkara_token")?.value;
-  redirect(token ? "/dashboard" : "/login");
+  const hasSession = cookieStore.has("linkara_token") || cookieStore.has("linkara_refresh");
+  redirect(hasSession ? "/dashboard" : "/login");
 }

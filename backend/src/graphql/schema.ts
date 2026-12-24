@@ -48,6 +48,10 @@ const artifactSchema = readFileSync(
   resolve(__dirname, "./types/artifact.graphql"),
   "utf-8",
 );
+const deploymentSchema = readFileSync(
+  resolve(__dirname, "./types/deployment.graphql"),
+  "utf-8",
+);
 
 
 export const typeDefs = `
@@ -62,6 +66,7 @@ export const typeDefs = `
   ${rbacSchema}
   ${tenancySchema}
   ${artifactSchema}
+  ${deploymentSchema}
 
 `;
 

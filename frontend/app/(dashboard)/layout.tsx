@@ -1,7 +1,8 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { Suspense } from "react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
@@ -31,6 +32,7 @@ export default function DashboardLayout({
   children: React.ReactNode;
 }>) {
   const pathname = usePathname();
+  const router = useRouter();
   const { user, logout, loading } = useApp();
 
   return (
@@ -39,8 +41,8 @@ export default function DashboardLayout({
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-4 sm:px-6 lg:px-8">
           <div className="flex items-center gap-8">
             <Link href="/dashboard" className="flex items-center gap-3 text-ink-100">
-              <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-mint-500/12 text-mint-500 shadow-glow">
-                <span className="text-sm font-bold">L</span>
+              <div className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-lg bg-primary/12 shadow-[0_0_0_1px_rgba(255,122,0,0.25),0_12px_48px_rgba(51,24,0,0.35)]">
+                <Image src="/logo.svg" alt="Linkara logo" width={40} height={40} className="h-10 w-10 object-contain" priority />
               </div>
               <div>
                 <p className="text-sm font-semibold tracking-wide">Linkara</p>
@@ -58,7 +60,7 @@ export default function DashboardLayout({
                     className={cn(
                       "inline-flex items-center gap-2 rounded-full border px-4 py-2 text-sm transition-colors",
                       active
-                        ? "border-mint-400/40 bg-mint-500/10 text-mint-400"
+                        ? "border-primary/40 bg-primary/10 text-primary"
                         : "border-transparent text-ink-500 hover:border-ink-700 hover:bg-ink-900 hover:text-ink-100",
                     )}
                   >
@@ -92,7 +94,16 @@ export default function DashboardLayout({
                   <DropdownMenuSeparator />
                   <DropdownMenuItem className="cursor-default text-ink-500">{user.email}</DropdownMenuItem>
                   <DropdownMenuSeparator />
-                  <DropdownMenuItem onClick={logout} className="text-red-400 focus:text-red-300">
+                  <DropdownMenuItem
+                    onClick={async () => {
+                      try {
+                        await logout();
+                      } finally {
+                        router.replace("/login");
+                      }
+                    }}
+                    className="text-red-400 focus:text-red-300"
+                  >
                     <LogOut className="mr-2 h-4 w-4" />
                     Sign out
                   </DropdownMenuItem>

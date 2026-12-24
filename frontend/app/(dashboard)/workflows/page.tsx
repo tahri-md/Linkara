@@ -44,6 +44,19 @@ const createWorkflowSchema = z
     jobs: z.array(jobSchema).min(1, "At least one job is required"),
     triggerType: z.enum(["MANUAL", "SCHEDULED", "WEBHOOK", "API"]),
     triggerConfig: z.string().optional(),
+    cdEnabled: z.boolean().default(false),
+    cdEnvironment: z.string().optional(),
+    cdTargetType: z.enum(["custom", "kubernetes", "aws", "ssh", "heroku"]).default("custom"),
+    cdStrategy: z.enum(["rolling", "canary", "blue-green"]).default("rolling"),
+    cdRequiresApproval: z.boolean().default(false),
+    cdImage: z.string().optional(),
+    cdDeployCommand: z.string().optional(),
+    cdHealthCheckUrl: z.string().optional(),
+    cdSecretEnv: z.string().optional(),
+    cdKubeconfigSecret: z.string().optional(),
+    cdK8sNamespace: z.string().optional(),
+    cdK8sDeployment: z.string().optional(),
+    cdK8sContainer: z.string().optional(),
   })
   .superRefine((values, ctx) => {
     const ids = values.jobs.map((j) => j.id);
@@ -124,7 +137,7 @@ const DEFAULT_JOBS: CreateWorkflowFormInput["jobs"] = [
 export default function WorkflowsPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { token, loading } = useApp();
+  const { loading } = useApp();
   const [organizations, setOrganizations] = useState<GqlOrganization[]>([]);
   const [selectedOrgId, setSelectedOrgId] = useState<string | null>(searchParams.get("orgId"));
   const [workflows, setWorkflows] = useState<GqlWorkflow[]>([]);
@@ -140,6 +153,19 @@ export default function WorkflowsPage() {
       jobs: DEFAULT_JOBS,
       triggerType: "MANUAL",
       triggerConfig: "",
+      cdEnabled: false,
+      cdEnvironment: "production",
+      cdTargetType: "custom",
+      cdStrategy: "rolling",
+      cdRequiresApproval: false,
+      cdImage: "alpine:3.20",
+      cdDeployCommand: "echo Deploying {{version}}",
+      cdHealthCheckUrl: "",
+      cdSecretEnv: "",
+      cdKubeconfigSecret: "",
+      cdK8sNamespace: "default",
+      cdK8sDeployment: "",
+      cdK8sContainer: "",
     },
   });
 
@@ -154,11 +180,11 @@ export default function WorkflowsPage() {
       return;
     }
 
-    void fetchOrganizations(token).then((response) => {
+    void fetchOrganizations().then((response) => {
       setOrganizations(response.organizations);
       setSelectedOrgId((current) => current ?? response.organizations[0]?.id ?? null);
     });
-  }, [loading, token]);
+  }, [loading]);
 
   useEffect(() => {
     if (!selectedOrgId || loading) {
@@ -166,7 +192,7 @@ export default function WorkflowsPage() {
     }
 
     router.replace(`/workflows?orgId=${selectedOrgId}`);
-    void fetchWorkflows(token, selectedOrgId, false, 50, 0)
+    void fetchWorkflows(selectedOrgId, false, 50, 0)
       .then((response) => {
         setWorkflows(response.workflows.data);
       })
@@ -178,7 +204,7 @@ export default function WorkflowsPage() {
           description: error instanceof Error ? error.message : "Unknown error",
         });
       });
-  }, [loading, router, selectedOrgId, token]);
+  }, [loading, router, selectedOrgId]);
 
   const selectedOrg = useMemo(
     () => organizations.find((organization) => organization.id === selectedOrgId) ?? null,
@@ -192,7 +218,25 @@ export default function WorkflowsPage() {
     }
 
     try {
-      const response = await createWorkflow(token, selectedOrgId, {
+      let secretEnv: Record<string, string> | undefined;
+      if (values.cdSecretEnv?.trim()) {
+        try { secretEnv = JSON.parse(values.cdSecretEnv); } catch { throw new Error('CD secret env must be valid JSON (e.g. {"AWS_KEY":"MY_SECRET"})'); }
+      }
+      const cdFiles = values.cdKubeconfigSecret?.trim() && values.cdTargetType !== "kubernetes" ? [{ path: "/root/.kube/config", secret: values.cdKubeconfigSecret.trim(), mode: "600" }] : undefined;
+      const k8s = values.cdTargetType === "kubernetes" ? {
+        kubeconfig_secret: values.cdKubeconfigSecret?.trim() || undefined,
+        namespace: values.cdK8sNamespace?.trim() || "default",
+        deployment: values.cdK8sDeployment?.trim() || undefined,
+        container: values.cdK8sContainer?.trim() || undefined,
+      } : undefined;
+      const cdTargetConfig = {
+        ...(values.cdDeployCommand ? { deploy_command: values.cdDeployCommand } : {}),
+        ...(values.cdHealthCheckUrl ? { health_check_url: values.cdHealthCheckUrl } : {}),
+        ...(secretEnv && Object.keys(secretEnv).length ? { secret_env: secretEnv } : {}),
+        ...(cdFiles ? { files: cdFiles } : {}),
+        ...(k8s ? { k8s } : {}),
+      };
+      const response = await createWorkflow(selectedOrgId, {
         name: values.name,
         description: values.description || undefined,
         definition: {
@@ -212,8 +256,18 @@ export default function WorkflowsPage() {
             depends_on: job.dependsOn.length ? job.dependsOn : undefined,
             retry_count: job.retryCount,
             timeout: job.timeoutMinutes * 60 * 1000,
-
           })),
+          ...(values.cdEnabled ? {
+            cd: {
+              enabled: true,
+              environment: values.cdEnvironment || "production",
+              target_type: values.cdTargetType,
+              strategy: values.cdStrategy,
+              requires_approval: values.cdRequiresApproval,
+              image: values.cdImage || undefined,
+              target_config: JSON.stringify(cdTargetConfig),
+            },
+          } : {}),
         },
         triggers: [
           {
@@ -234,6 +288,16 @@ export default function WorkflowsPage() {
         jobs: DEFAULT_JOBS,
         triggerType: "MANUAL",
         triggerConfig: "",
+        cdEnabled: false,
+        cdEnvironment: "production",
+        cdTargetType: "custom",
+        cdStrategy: "rolling",
+        cdRequiresApproval: false,
+        cdImage: "alpine:3.20",
+        cdDeployCommand: "echo Deploying {{version}}",
+        cdHealthCheckUrl: "",
+        cdSecretEnv: "",
+        cdKubeconfigSecret: "",
       });
       toast({ title: "Workflow created", description: `${response.createWorkflow.name} is ready.` });
     } catch (error) {
@@ -246,7 +310,7 @@ export default function WorkflowsPage() {
     <Card className="border-ink-700 bg-ink-900/90">
       <CardHeader className="flex-row items-start justify-between gap-4 space-y-0">
         <div>
-          <Badge className="border-mint-500/30 bg-mint-500/10 text-mint-400">Workflows</Badge>
+          <Badge className="border-primary/30 bg-primary/10 text-primary">Workflows</Badge>
           <CardTitle className="mt-3 text-2xl">Workflow inventory</CardTitle>
           <CardDescription>
             {selectedOrg ? `Showing workflows for ${selectedOrg.name}` : "Select an organization to view workflows."}
@@ -478,7 +542,7 @@ export default function WorkflowsPage() {
                                       >
                                         <input
                                           type="checkbox"
-                                          className="accent-mint-500"
+                                          className="accent-primary"
                                           checked={field.value?.includes(other.id)}
                                           onChange={(e) => {
                                             const next = e.target.checked
@@ -502,6 +566,65 @@ export default function WorkflowsPage() {
                     {form.formState.errors.jobs?.root?.message && (
                       <p className="text-sm text-red-400">{form.formState.errors.jobs.root.message}</p>
                     )}
+                  </div>
+
+                  <div className="space-y-4 rounded-md border border-ink-700 bg-ink-950/50 p-4">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <h3 className="text-sm font-semibold text-ink-100">CD / Deployment</h3>
+                        <p className="text-xs text-ink-500">Auto-deploy after a successful pipeline run.</p>
+                      </div>
+                      <FormField control={form.control} name="cdEnabled" render={({ field }) => (
+                        <FormItem className="flex items-center gap-2 space-y-0">
+                          <FormLabel className="text-xs text-ink-400">Enable</FormLabel>
+                          <FormControl><input type="checkbox" checked={!!field.value} onChange={(e) => field.onChange(e.target.checked)} /></FormControl>
+                        </FormItem>
+                      )} />
+                    </div>
+                    {form.watch("cdEnabled") ? (
+                      <div className="grid gap-3 md:grid-cols-2">
+                        <FormField control={form.control} name="cdEnvironment" render={({ field }) => (
+                          <FormItem><FormLabel>Environment</FormLabel><FormControl><Input placeholder="production" {...field} /></FormControl><FormMessage /></FormItem>
+                        )} />
+                        <FormField control={form.control} name="cdTargetType" render={({ field }) => (
+                          <FormItem><FormLabel>Target type</FormLabel><FormControl><select className="flex h-10 w-full rounded-md border border-ink-700 bg-ink-950 px-3 py-2 text-sm text-ink-100" {...field}><option value="custom">custom</option><option value="kubernetes">kubernetes</option><option value="aws">aws</option><option value="ssh">ssh</option><option value="heroku">heroku</option></select></FormControl><FormMessage /></FormItem>
+                        )} />
+                        <FormField control={form.control} name="cdStrategy" render={({ field }) => (
+                          <FormItem><FormLabel>Strategy</FormLabel><FormControl><select className="flex h-10 w-full rounded-md border border-ink-700 bg-ink-950 px-3 py-2 text-sm text-ink-100" {...field}><option value="rolling">rolling</option><option value="canary">canary</option><option value="blue-green">blue-green</option></select></FormControl><FormMessage /></FormItem>
+                        )} />
+                        <FormField control={form.control} name="cdImage" render={({ field }) => (
+                          <FormItem><FormLabel>Deploy image</FormLabel><FormControl><Input placeholder="alpine:3.20" {...field} /></FormControl><FormMessage /></FormItem>
+                        )} />
+                        <FormField control={form.control} name="cdDeployCommand" render={({ field }) => (
+                          <FormItem className="md:col-span-2"><FormLabel>Deploy command ({"{{version}}"}, {"{{image}}"})</FormLabel><FormControl><Textarea rows={3} placeholder="echo Deploy {{version}}" {...field} /></FormControl><FormMessage /></FormItem>
+                        )} />
+                        <FormField control={form.control} name="cdHealthCheckUrl" render={({ field }) => (
+                          <FormItem><FormLabel>Health check URL</FormLabel><FormControl><Input placeholder="https://app/health" {...field} /></FormControl><FormMessage /></FormItem>
+                        )} />
+                        <FormField control={form.control} name="cdKubeconfigSecret" render={({ field }) => (
+                          <FormItem><FormLabel>Kubeconfig secret name</FormLabel><FormControl><Input placeholder="K8S_KUBECONFIG" {...field} /></FormControl><FormMessage /></FormItem>
+                        )} />
+                        {form.watch("cdTargetType") === "kubernetes" ? (
+                          <>
+                            <FormField control={form.control} name="cdK8sNamespace" render={({ field }) => (
+                              <FormItem><FormLabel>K8s namespace</FormLabel><FormControl><Input placeholder="default" {...field} /></FormControl><FormMessage /></FormItem>
+                            )} />
+                            <FormField control={form.control} name="cdK8sDeployment" render={({ field }) => (
+                              <FormItem><FormLabel>K8s deployment name</FormLabel><FormControl><Input placeholder="my-app" {...field} /></FormControl><FormMessage /></FormItem>
+                            )} />
+                            <FormField control={form.control} name="cdK8sContainer" render={({ field }) => (
+                              <FormItem><FormLabel>K8s container (optional)</FormLabel><FormControl><Input placeholder="app" {...field} /></FormControl><FormMessage /></FormItem>
+                            )} />
+                          </>
+                        ) : null}
+                        <FormField control={form.control} name="cdSecretEnv" render={({ field }) => (
+                          <FormItem className="md:col-span-2"><FormLabel>Secret env JSON (env var → secret name)</FormLabel><FormControl><Textarea rows={2} placeholder='{"AWS_ACCESS_KEY_ID":"AWS_KEY"}' {...field} /></FormControl><FormMessage /></FormItem>
+                        )} />
+                        <FormField control={form.control} name="cdRequiresApproval" render={({ field }) => (
+                          <FormItem className="flex items-center gap-2 space-y-0 md:col-span-2"><FormControl><input type="checkbox" checked={!!field.value} onChange={(e) => field.onChange(e.target.checked)} /></FormControl><FormLabel>Require approval before deploy</FormLabel></FormItem>
+                        )} />
+                      </div>
+                    ) : null}
                   </div>
 
                   <div className="grid gap-4 md:grid-cols-2">

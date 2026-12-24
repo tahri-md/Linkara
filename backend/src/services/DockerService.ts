@@ -379,9 +379,13 @@ export class DockerService {
     try {
       await this.pullImage(options.image);
       await this.checkoutRepo(options.repoUrl, options.ref, sourceVolume);
-      container = await this.createContainer(options, sourceVolume); await this.startContainer(container);
+      container = await this.createContainer(options, sourceVolume);
+      await this.startContainer(container);
       await jobService.updateJobContainerId(options.jobId, container.id);
 
+      const exitCode = await this.waitForContainer(container, options.timeout);
+      const { stdout, stderr } = await this.collectLogs(container, options.jobId);
+      return { exitCode, stdout, stderr };
       const logController = new AbortController();
       const outputPromise = this.streamContainerOutput(
         container,
@@ -399,10 +403,52 @@ export class DockerService {
         stderr,
       };
     } finally {
-      if (container) {
-        await this.removeContainer(container);
-      }
+      if (container) await this.removeContainer(container);
       await this.removeVolume(sourceVolume);
+    }
+  }
+
+  async runCommand(options: { jobId: string; image: string; cmd: string[]; env?: Record<string, string>; workingDir?: string; timeout?: number; files?: { path: string; content: string; mode?: string }[]; }): Promise<ContainerExecutionResult> {
+    let container: Docker.Container | null = null;
+    try {
+      await this.pullImage(options.image);
+      const envArray = options.env ? Object.entries(options.env).map(([k,v]) => `${k}=${v}`) : [];
+      let cmd = options.cmd;
+      if (options.files && options.files.length > 0) {
+        const lines = ['set -eu'];
+        for (const f of options.files) {
+          const b64 = Buffer.from(f.content, 'utf8').toString('base64');
+          const dir = f.path.includes('/') ? f.path.slice(0, f.path.lastIndexOf('/')) || '/' : '.';
+          lines.push(`mkdir -p ${JSON.stringify(dir)}`);
+          lines.push(`echo ${JSON.stringify(b64)} | base64 -d > ${JSON.stringify(f.path)}`);
+          lines.push(`chmod ${f.mode || '600'} ${JSON.stringify(f.path)}`);
+        }
+        const original = options.cmd.length === 3 && options.cmd[0] === '/bin/sh' && options.cmd[1] === '-c' ? options.cmd[2] : options.cmd.map((c)=>JSON.stringify(c)).join(' ');
+        lines.push(original);
+        cmd = ['/bin/sh', '-c', lines.join('\n')];
+      }
+      container = await docker.createContainer({
+        Image: options.image,
+        Cmd: cmd,
+        Env: envArray,
+        WorkingDir: options.workingDir || "/app",
+        AttachStdout: true,
+        AttachStderr: true,
+        HostConfig: {
+          Memory: 512 * 1024 * 1024,
+          CpuQuota: 100000,
+          CpuPeriod: 100000,
+          NetworkMode: "bridge",
+          CapDrop: ["ALL"],
+          SecurityOpt: ["no-new-privileges"],
+        },
+      });
+      await this.startContainer(container);
+      const exitCode = await this.waitForContainer(container, options.timeout || 300000);
+      const { stdout, stderr } = await this.collectLogs(container, options.jobId);
+      return { exitCode, stdout, stderr };
+    } finally {
+      if (container) await this.removeContainer(container);
     }
   }
 

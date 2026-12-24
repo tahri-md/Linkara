@@ -39,13 +39,13 @@ function DialogContent({ className, children, ...props }: React.ComponentProps<t
       <DialogPrimitive.Content
         data-slot="dialog-content"
         className={cn(
-          "fixed left-[50%] top-[50%] z-50 grid w-[min(92vw,42rem)] translate-x-[-50%] translate-y-[-50%] gap-4 rounded-2xl border border-ink-700 bg-ink-900 p-6 shadow-2xl outline-none",
+          "fixed left-[50%] top-[50%] z-50 grid w-[min(92vw,42rem)] translate-x-[-50%] translate-y-[-50%] gap-4 rounded-lg border border-ink-700 bg-ink-900 p-6 shadow-2xl outline-none",
           className,
         )}
         {...props}
       >
         {children}
-        <DialogClose className="absolute right-4 top-4 rounded-md p-1 text-ink-500 transition-colors hover:text-ink-100 focus:outline-none focus:ring-2 focus:ring-mint-400/40">
+        <DialogClose className="absolute right-4 top-4 rounded-md p-1 text-ink-500 transition-colors hover:text-ink-100 focus:outline-none focus:ring-2 focus:ring-primary/40">
           <X className="h-4 w-4" />
           <span className="sr-only">Close</span>
         </DialogClose>

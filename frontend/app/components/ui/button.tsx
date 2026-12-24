@@ -12,13 +12,13 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default:
-          "bg-primary text-primary-foreground shadow-[0_2px_8px_rgba(101,198,53,0.2)] hover:bg-[#78d64c] hover:shadow-[0_8px_20px_rgba(101,198,53,0.3)] active:bg-[#55ad2b]",
+          "bg-primary text-primary-foreground shadow-[0_2px_8px_rgba(255,122,0,0.2)] hover:bg-[#FF9433] hover:shadow-[0_8px_20px_rgba(255,122,0,0.3)] active:bg-[#E56E00]",
 
         secondary:
-          "border border-border bg-secondary text-secondary-foreground hover:border-primary/60 hover:bg-primary/10 hover:text-primary hover:shadow-[0_6px_16px_rgba(101,198,53,0.12)]",
+          "border border-border bg-secondary text-secondary-foreground hover:border-primary/60 hover:bg-primary/10 hover:text-primary hover:shadow-[0_6px_16px_rgba(255,122,0,0.12)]",
 
         outline:
-          "border border-border bg-transparent text-foreground hover:border-primary hover:bg-primary/10 hover:text-primary hover:shadow-[0_6px_16px_rgba(101,198,53,0.1)]",
+          "border border-border bg-transparent text-foreground hover:border-primary hover:bg-primary/10 hover:text-primary hover:shadow-[0_6px_16px_rgba(255,122,0,0.1)]",
 
         ghost:
           "text-foreground hover:bg-primary/10 hover:text-primary",

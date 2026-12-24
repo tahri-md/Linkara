@@ -1,8 +1,10 @@
 import type { Request, Response, NextFunction } from "express";
+import { readAccessCookie } from "../auth/session-cookie.js";
 import { AuthService } from "../services/AuthService.js";
 
 export interface AuthRequest extends Request {
   userId?: string;
+  sessionId?: string;
 }
 
 export function authMiddleware() {
@@ -12,16 +14,15 @@ export function authMiddleware() {
     next: NextFunction,
   ): Promise<void> => {
     try {
-      const authHeader = req.headers.authorization;
-
-      if (!authHeader || !authHeader.startsWith("Bearer ")) {
+      const token = readAccessCookie(req);
+      if (!token) {
         next();
         return;
       }
 
-      const token = authHeader.slice(7);
-      const userId = await AuthService.verifyToken(token);
-      req.userId = userId;
+      const session = await AuthService.verifyAccessToken(token);
+      req.userId = session.userId;
+      req.sessionId = session.sessionId;
       next();
     } catch {
       next();
